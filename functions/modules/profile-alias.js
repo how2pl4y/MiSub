@@ -30,6 +30,8 @@ const RESERVED_ALIASES = new Set([
     'cron',
     'login',
     'logout',
+    'auth',
+    'signed-out',
     'favicon.ico',
     'robots.txt',
     '_',

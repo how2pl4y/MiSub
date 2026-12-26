@@ -1383,6 +1383,8 @@ export const messages = {
             backToList: '返回列表选择',
         },
         systemSettings: {
+            manage1017Key: '管理 1017K 统一通行证账号',
+            adminSecurity1017KeyDesc: '登录密码、通行密钥和设备会话由 1017K 统一通行证管理。',
             storageTypeTitle: '数据存储类型',
             storageTypeDesc: '统一管理当前数据存储方式，并在需要时迁移到 D1 数据库。',
             kvStorage: 'KV 存储',
@@ -1704,6 +1706,7 @@ export const messages = {
             processing: '正在处理...',
         },
         login: {
+            continueWith1017Key: '使用 1017K 统一通行证登录',
             passwordPlaceholder: '管理员密码 / 访问凭证',
             welcomeBack: '欢迎回来',
             verifyIdentity: '请验证您的管理员身份',
@@ -3377,6 +3380,8 @@ export const messages = {
             backToList: 'Back to list',
         },
         systemSettings: {
+            manage1017Key: 'Manage your 1017K account',
+            adminSecurity1017KeyDesc: 'Manage passwords, passkeys and device sessions in 1017K.',
             storageTypeTitle: 'Data storage type',
             storageTypeDesc: 'Manage the current data storage mode and migrate to D1 when needed.',
             kvStorage: 'KV storage',
@@ -3727,6 +3732,7 @@ export const messages = {
             processing: 'Processing...',
         },
         login: {
+            continueWith1017Key: 'Sign in with 1017K',
             passwordPlaceholder: 'Admin password / access token',
             welcomeBack: 'Welcome back',
             verifyIdentity: 'Verify your administrator identity',

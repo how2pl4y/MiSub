@@ -5,10 +5,6 @@
 
 import { StorageFactory, SettingsCache, STORAGE_TYPES } from '../storage-adapter.js';
 import {
-    getCookieSecret,
-    getAdminPassword,
-    setAdminPassword,
-    isUsingDefaultPassword,
     createJsonResponse,
     createErrorResponse,
     migrateProfileIds,
@@ -16,12 +12,6 @@ import {
     JSON_BODY_LIMITS,
     readJsonWithLimit,
 } from './utils.js';
-import {
-    authMiddleware,
-    handleLogin,
-    handleLogout,
-    createUnauthorizedResponse,
-} from './auth-middleware.js';
 import { sendTgNotification, checkAndNotify } from './notifications.js';
 import { clearAllNodeCaches } from '../services/node-cache-service.js';
 import {
@@ -288,7 +278,6 @@ export async function handleDataRequest(env, context = null) {
             ...defaultSettings,
             ...settings,
             storageType,
-            isDefaultPassword: await isUsingDefaultPassword(env),
         };
 
         // D1 节点持久化：订阅列表的 nodeCount/userInfo 以快照为准，
@@ -722,6 +711,8 @@ export async function handleSettingsSave(request, env, context = null) {
             'public',
             'profile',
             'logout',
+            'auth',
+            'signed-out',
             'auth_debug',
             'auth_check',
             'data',
@@ -1087,31 +1078,5 @@ export async function handlePublicConfig(request, env) {
     } catch (e) {
         console.error('[API Error /public/config]', e);
         return createErrorResponse('获取公开配置失败', 500);
-    }
-}
-
-/**
- * 处理密码更新API
- * @param {Object} request - HTTP请求对象
- * @param {Object} env - Cloudflare环境对象
- * @returns {Promise<Response>} HTTP响应
- */
-export async function handleUpdatePassword(request, env) {
-    if (request.method !== 'POST') {
-        return createErrorResponse('Method Not Allowed', 405);
-    }
-
-    try {
-        const { password } = await readJsonWithLimit(request, JSON_BODY_LIMITS.auth);
-
-        if (!password || typeof password !== 'string' || password.length < 6) {
-            return createErrorResponse('密码必须至少6位字符', 400);
-        }
-
-        await setAdminPassword(env, password);
-        return createJsonResponse({ success: true, message: '密码已更新' });
-    } catch (e) {
-        console.error('[API Error /settings/password]', e);
-        return createErrorResponse('Failed to update password', 500);
     }
 }

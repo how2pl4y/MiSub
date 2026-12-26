@@ -119,8 +119,13 @@ If schema initialization fails in the CLI, run the latest `schema.sql` manually 
 
 ### Recommended environment variables
 
-- `ADMIN_PASSWORD`: admin login password. If unset, the default password is `admin`.
-- `COOKIE_SECRET`: stable session signing secret.
+- `APP_ID`: registered 1017K application ID (`misub` for this fork).
+- `APP_ORIGIN`: exact HTTPS origin of this Pages deployment.
+- `AUTH_ORIGIN`: exact HTTPS origin of the 1017K identity center.
+- `APP_SECRET`, `TX_SECRET`: independent 32-byte base64url runtime secrets. Set `APP_SECRET` to the value registered with 1017K.
+- `AUTH`: Pages Service Binding targeting `1017-key` with named entrypoint `AuthService`.
+
+Register the application with callback `${APP_ORIGIN}/auth/callback` in 1017K and grant the `admin` role to authorized administrators. Sign in at `/auth/login?returnTo=/dashboard`. Existing subscription links, external management API tokens and cron credentials retain their original authorization.
 - `CORS_ORIGINS`: allowed browser origins for API requests.
 - `CRON_SECRET`: secret used by external cron triggers.
 - `MISUB_PUBLIC_URL`: public site URL used to generate subscription conversion callback URLs.
@@ -195,7 +200,7 @@ See [Operator Chain Guide](docs/OPERATOR_CHAIN_GUIDE.md) for details.
 - User-provided scripts are not executed in the main page context.
 - External resource loading and iframe URLs are restricted by renderer policy.
 - Subscription fetch and preview flows include SSRF-oriented safeguards.
-- Use strong secrets for `ADMIN_PASSWORD`, `COOKIE_SECRET`, and `CRON_SECRET`.
+- Use strong secrets for `APP_SECRET`, `TX_SECRET`, and cron triggers.
 
 ## Documentation
 

@@ -1,5 +1,4 @@
 <script setup>
-    import { ref } from 'vue';
     import { useToastStore } from '../../../stores/toast.js';
     import Input from '../../ui/Input.vue';
     import Switch from '../../ui/Switch.vue';
@@ -18,12 +17,6 @@
 
     const { showToast } = useToastStore();
     const { t } = useI18n();
-
-    const passwordForm = ref({
-        newPassword: '',
-        confirmPassword: '',
-    });
-    const isUpdatingPassword = ref(false);
 
     const ensureExternalApiDefaults = (settings) => {
         if (!settings.externalApi || typeof settings.externalApi !== 'object') {
@@ -60,38 +53,6 @@
         ensureExternalApiDefaults(settings);
         settings.externalApi.tokens[0].token = buildExternalApiToken();
         showToast(t('systemSettings.externalApiTokenGenerated'), 'success');
-    };
-
-    const handleUpdatePassword = async () => {
-        if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
-            showToast(t('systemSettings.passwordMismatch'), 'error');
-            return;
-        }
-        if (passwordForm.value.newPassword.length < 6) {
-            showToast(t('systemSettings.passwordTooShort'), 'error');
-            return;
-        }
-
-        isUpdatingPassword.value = true;
-        try {
-            const res = await fetch('/api/settings/password', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password: passwordForm.value.newPassword }),
-            });
-            const data = await res.json();
-            if (data.success) {
-                showToast(t('systemSettings.passwordUpdated'), 'success');
-                passwordForm.value.newPassword = '';
-                passwordForm.value.confirmPassword = '';
-            } else {
-                showToast(data.error || t('systemSettings.updateFailed'), 'error');
-            }
-        } catch (e) {
-            showToast(t('systemSettings.requestFailed', { message: e.message }), 'error');
-        } finally {
-            isUpdatingPassword.value = false;
-        }
     };
 
     const SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS subscription_node_snapshots (
@@ -385,69 +346,15 @@ CREATE INDEX IF NOT EXISTS idx_settings_updated_at ON settings(updated_at);`;
                         {{ t('systemSettings.adminSecurityTitle') }}
                     </h3>
                     <p class="text-sm text-gray-500 dark:text-gray-400">
-                        {{ t('systemSettings.adminSecurityDesc') }}
+                        {{ t('systemSettings.adminSecurity1017KeyDesc') }}
                     </p>
                 </div>
             </div>
 
-            <div
-                class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white/70 dark:bg-gray-900/50 p-6 misub-radius-lg border border-gray-200/70 dark:border-white/10"
-            >
-                <div class="space-y-4">
-                    <div>
-                        <Input
-                            :label="t('systemSettings.newPassword')"
-                            v-model="passwordForm.newPassword"
-                            type="password"
-                            :placeholder="t('systemSettings.newPasswordPlaceholder')"
-                            class="misub-radius-lg"
-                        />
-                    </div>
-                    <div>
-                        <Input
-                            :label="t('systemSettings.confirmPassword')"
-                            v-model="passwordForm.confirmPassword"
-                            type="password"
-                            :placeholder="t('systemSettings.confirmPasswordPlaceholder')"
-                            class="misub-radius-lg"
-                        />
-                    </div>
-                </div>
-                <div class="flex items-end">
-                    <button
-                        @click="handleUpdatePassword"
-                        :disabled="isUpdatingPassword || !passwordForm.newPassword"
-                        class="px-6 py-2.5 misub-radius-lg text-white text-sm font-medium shadow-sm transition-all flex items-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        <svg
-                            v-if="isUpdatingPassword"
-                            class="animate-spin h-4 w-4 text-white"
-                            xmlns="http://www.w3.org/2000/svg"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                        >
-                            <circle
-                                class="opacity-25"
-                                cx="12"
-                                cy="12"
-                                r="10"
-                                stroke="currentColor"
-                                stroke-width="4"
-                            ></circle>
-                            <path
-                                class="opacity-75"
-                                fill="currentColor"
-                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                            ></path>
-                        </svg>
-                        <span>{{
-                            isUpdatingPassword
-                                ? t('systemSettings.updating')
-                                : t('systemSettings.updatePassword')
-                        }}</span>
-                    </button>
-                </div>
-            </div>
+            <a href="/auth/account?section=security"
+                class="inline-flex px-6 py-2.5 misub-radius-lg text-white text-sm font-medium bg-indigo-600 hover:bg-indigo-700">
+                {{ t('systemSettings.manage1017Key') }}
+            </a>
         </div>
 
         <div

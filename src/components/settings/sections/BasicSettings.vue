@@ -65,6 +65,8 @@
         'profile',
         'offline',
         'logout',
+        'auth',
+        'signed-out',
         'auth_debug',
         'auth_check',
         'data',

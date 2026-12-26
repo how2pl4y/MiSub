@@ -161,8 +161,7 @@ export async function handleSystemInfoRequest(request, env) {
                 bindings: {
                     hasKv: !!StorageFactory.resolveKV(env),
                     hasD1: !!env.MISUB_DB,
-                    hasAdminPassword: !!env.ADMIN_PASSWORD,
-                    hasCookieSecret: !!env.COOKIE_SECRET,
+                    has1017Key: !!env.AUTH && !!env.APP_SECRET && !!env.TX_SECRET,
                     hasTelegramBot: !!env.TELEGRAM_BOT_TOKEN && !!env.TELEGRAM_CHAT_ID,
                 },
             },

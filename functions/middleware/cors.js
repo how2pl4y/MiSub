@@ -24,6 +24,7 @@ export async function corsMiddleware(request, next, options = {}) {
             'X-Requested-With',
             'X-MiSub-Path',
             'X-MiSub-Save-Scope',
+            'X-CSRF-Token',
         ],
         maxAge = 86400, // 24小时
         allowCredentials = true,

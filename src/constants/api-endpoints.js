@@ -5,8 +5,8 @@
 
 export const API_ENDPOINTS = {
     // 认证相关
-    LOGIN: '/api/login',
-    LOGOUT: '/api/logout',
+    LOGIN: '/auth/login',
+    LOGOUT: '/auth/logout',
 
     // 数据相关
     DATA: '/api/data',

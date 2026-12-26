@@ -1,7 +1,6 @@
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
-import router from '../router';
-import { fetchInitialData, login as apiLogin, fetchPublicConfig } from '../lib/api';
+import { fetchInitialData, fetchPublicConfig } from '../lib/api';
 import { api } from '../lib/http.js';
 import { handleError } from '../utils/errorHandler.js';
 import { useDataStore } from './useDataStore';
@@ -87,25 +86,8 @@ export const useSessionStore = defineStore('session', () => {
         }
     }
 
-    async function login(password) {
-        const result = await apiLogin(password);
-        if (result.success) {
-            securityWarning.value = result.data?.securityWarning || null;
-            const authenticated = await handleLoginSuccess();
-            if (!authenticated) {
-                throw new Error(t('settings.sessionCheckFailed'));
-            }
-            // 登录成功后跳转到仪表盘
-            await router.push({ path: '/dashboard' });
-        } else {
-            throw new Error(result.error || t('settings.loginFailed'));
-        }
-    }
-
-    async function handleLoginSuccess() {
-        sessionState.value = 'loading';
-        await checkSession();
-        return sessionState.value === 'loggedIn';
+    function login() {
+        window.location.assign('/auth/login?returnTo=%2Fdashboard');
     }
 
     async function handleUnauthorized() {
@@ -120,7 +102,7 @@ export const useSessionStore = defineStore('session', () => {
     async function logout() {
         let logoutConfirmed = false;
         try {
-            await api.get('/api/logout');
+            await api.post('/auth/logout');
             logoutConfirmed = true;
         } catch (error) {
             console.warn('Logout request failed:', error);
@@ -146,7 +128,7 @@ export const useSessionStore = defineStore('session', () => {
         dataStore.clearCachedData();
 
         // 跳转到首页（公开页）
-        router.push({ path: '/' });
+        window.location.assign('/signed-out');
     }
 
     return {

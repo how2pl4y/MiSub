@@ -8,17 +8,10 @@ import { KV_KEY_SUBS } from './config.js';
 import {
     createJsonResponse,
     createErrorResponse,
-    getAuthDebugInfo,
     JSON_BODY_LIMITS,
     readJsonWithLimit,
 } from './utils.js';
-import {
-    authMiddleware,
-    handleLogin,
-    handleLogout,
-    getAuthSessionDiagnostic,
-    getLoginPasswordDiagnostic,
-} from './auth-middleware.js';
+import { requireAdmin } from './auth-middleware.js';
 import {
     handleDataRequest,
     handleMisubsSave,
@@ -27,7 +20,6 @@ import {
     handleSettingsReset,
     handlePublicProfilesRequest,
     handlePublicConfig,
-    handleUpdatePassword,
 } from './api-handler.js';
 import { handleRuleTemplatesRequest } from './rule-template-handler.js';
 import {
@@ -81,9 +73,7 @@ import { handleExternalApiRequest } from './external-api-router.js';
 // 常量定义
 const OLD_KV_KEY = 'misub_data_v1';
 const KV_KEY_PROFILES = 'misub_profiles_v1'; // Ensure this is defined if used
-function isAuthDiagnosticsEnabled(env) {
-    return String(env?.ENABLE_AUTH_DIAGNOSTICS || '').toLowerCase() === 'true';
-}
+
 
 /**
  * 处理主要的API请求
@@ -110,13 +100,34 @@ export async function handleApiRequest(request, env, context = null) {
         return await handleExternalApiRequest(request, env);
     }
 
+    if (['/login', '/logout', '/settings/password', '/auth_debug', '/auth_check'].includes(path)) {
+        return createJsonResponse({ error: 'Use 1017K authentication' }, 410);
+    }
+
+    const isPublic = ['/public_config', '/config', '/public/profiles', '/public/preview',
+        '/public/guestbook', '/telegram/webhook', '/system/error_report', '/github/release'].includes(path)
+        || (path.startsWith('/clients') && request.method === 'GET');
+    if (!isPublic) {
+        const csrf = !['GET', 'HEAD'].includes(request.method);
+        // These legacy endpoints could mutate storage even with a GET request.
+        if (['/migrate', '/migrate_to_d1', '/migrate_legacy_d1', '/kv_test', '/system/storage_test', '/cron/trigger',
+            '/backup/webdav/run', '/test_notification'].includes(path) && request.method !== 'POST') {
+            return createJsonResponse({ error: 'Method Not Allowed' }, 405, { Allow: 'POST' });
+        }
+        const guard = await requireAdmin(request, env, { csrf });
+        if (!guard.ok) {
+            if (path === '/data' && guard.response.status === 401) {
+                return createJsonResponse({ authenticated: false, message: 'Not logged in' }, 200,
+                    { 'Cache-Control': 'no-store' });
+            }
+            return guard.response;
+        }
+    }
+
     // [新增] 数据存储迁移接口 (KV -> D1)
     if (path === '/migrate_to_d1') {
         if (request.method !== 'POST') {
             return createJsonResponse({ error: 'Method Not Allowed' }, 405, { Allow: 'POST' });
-        }
-        if (!(await authMiddleware(request, env))) {
-            return createJsonResponse({ error: 'Unauthorized' }, 401);
         }
         try {
             if (!env.MISUB_DB) {
@@ -156,9 +167,6 @@ export async function handleApiRequest(request, env, context = null) {
     }
 
     if (path === '/detect_legacy_d1') {
-        if (!(await authMiddleware(request, env))) {
-            return createJsonResponse({ error: 'Unauthorized' }, 401);
-        }
         try {
             const result = await DataMigrator.detectLegacyD1MainRows(env);
             return createJsonResponse({ success: true, data: result });
@@ -169,9 +177,6 @@ export async function handleApiRequest(request, env, context = null) {
     }
 
     if (path === '/migrate_legacy_d1') {
-        if (!(await authMiddleware(request, env))) {
-            return createJsonResponse({ error: 'Unauthorized' }, 401);
-        }
         try {
             const migrationResult = await DataMigrator.migrateLegacyD1MainRows(env);
             if (migrationResult.errors.length > 0) {
@@ -198,9 +203,6 @@ export async function handleApiRequest(request, env, context = null) {
 
     // [新增] 安全的、可重复执行的迁移接口
     if (path === '/migrate') {
-        if (!(await authMiddleware(request, env))) {
-            return createJsonResponse({ error: 'Unauthorized' }, 401);
-        }
         try {
             const kv = StorageFactory.resolveKV(env);
             if (!kv) {
@@ -236,10 +238,6 @@ export async function handleApiRequest(request, env, context = null) {
             console.error('[API Error /migrate]', e);
             return createErrorResponse(e, 500);
         }
-    }
-
-    if (path === '/login') {
-        return await handleLogin(request, env);
     }
 
     if (path === '/public_config' || path === '/config') {
@@ -283,13 +281,6 @@ export async function handleApiRequest(request, env, context = null) {
 
     // Special handling for /data to return 200 OK for unauthenticated requests
     if (path === '/data') {
-        if (!(await authMiddleware(request, env))) {
-            return createJsonResponse({
-                authenticated: false,
-                message: 'Not logged in',
-            });
-        }
-
         return await handleDataRequest(env, context || { env });
     }
 
@@ -298,51 +289,12 @@ export async function handleApiRequest(request, env, context = null) {
         return await handleGithubReleaseRequest(request, env);
     }
 
-    // Logout 无需认证（cookie 过期时也需能正常登出）
-    if (path === '/logout') {
-        return await handleLogout(request);
-    }
-
-    // 认证调试端点（默认关闭，不返回敏感值）
-    if (path === '/auth_debug') {
-        if (!isAuthDiagnosticsEnabled(env)) {
-            return createErrorResponse('Not Found', 404);
-        }
-        const debugInfo = await getAuthDebugInfo(env);
-        const authDiagnostic = await getAuthSessionDiagnostic(request, env);
-
-        return createJsonResponse({
-            success: true,
-            auth: authDiagnostic,
-            runtime: debugInfo,
-        });
-    }
-
-    // 登录密码调试端点（默认关闭，不返回敏感值）
-    if (path === '/auth_check') {
-        if (!isAuthDiagnosticsEnabled(env)) {
-            return createErrorResponse('Not Found', 404);
-        }
-        if (request.method !== 'POST') {
-            return createJsonResponse({ error: 'Method Not Allowed' }, 405);
-        }
-        const diagnostic = await getLoginPasswordDiagnostic(request, env);
-        return createJsonResponse(diagnostic, diagnostic.success ? 200 : 400);
-    }
-
-    if (!(await authMiddleware(request, env))) {
-        return createJsonResponse({ error: 'Unauthorized' }, 401);
-    }
-
     // Auth-only route for client management (POST, DELETE, etc.)
     if (path.startsWith('/clients')) {
         return await handleClientRequest(request, env);
     }
 
     if (path === '/test_notification') {
-        if (!(await authMiddleware(request, env))) {
-            return createJsonResponse({ error: 'Unauthorized' }, 401);
-        }
         return await handleTestNotificationRequest(request, env);
     }
 
@@ -541,9 +493,6 @@ export async function handleApiRequest(request, env, context = null) {
             }
             return createJsonResponse('Method Not Allowed', 405);
 
-        case '/settings/password':
-            return await handleUpdatePassword(request, env);
-
         case '/settings/reset':
             if (request.method === 'POST') {
                 return await handleSettingsReset(env);
@@ -560,15 +509,9 @@ export async function handleApiRequest(request, env, context = null) {
             return createErrorResponse('Method Not Allowed', 405);
 
         case '/cron/status':
-            if (!(await authMiddleware(request, env))) {
-                return createJsonResponse({ error: 'Unauthorized' }, 401);
-            }
             return await handleCronStatusRequest(env);
 
         case '/cron/trigger':
-            if (!(await authMiddleware(request, env))) {
-                return createJsonResponse({ error: 'Unauthorized' }, 401);
-            }
             return await handleCronTriggerRequest(env);
 
         default:

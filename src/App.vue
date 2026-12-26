@@ -158,16 +158,6 @@
         return normalizedPath && normalizedPath !== 'login' ? NotFound : Login;
     });
 
-    const isDefaultPassword = computed(() => {
-        return (
-            sessionStore.subscriptionConfig?.isDefaultPassword === true ||
-            sessionStore.securityWarning?.type === 'default_admin_password'
-        );
-    });
-    const defaultPasswordWarningMessage = computed(
-        () => sessionStore.securityWarning?.message || t('notices.defaultPasswordWarning')
-    );
-
     // hover / focus / 触摸时预取路由 chunk；登录后空闲时再预热全部路由
     let disposeRoutePrefetch = null;
 
@@ -341,35 +331,6 @@
             </div>
 
             <template v-else-if="isLoggedIn">
-                <!-- Security Banner -->
-                <div
-                    v-if="isDefaultPassword"
-                    class="mb-4 px-4 py-4 bg-gradient-to-r from-red-500/90 via-red-600/90 to-red-500/90 backdrop-blur-xl text-white misub-radius-lg border border-red-400/30 shadow-lg shadow-red-500/20"
-                >
-                    <div class="mx-auto flex max-w-7xl items-center justify-center gap-4">
-                        <div class="relative">
-                            <div
-                                class="absolute inset-0 bg-white/30 rounded-full blur-md animate-pulse"
-                            ></div>
-                            <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                                class="w-6 h-6 relative z-10"
-                            >
-                                <path
-                                    fill-rule="evenodd"
-                                    d="M9.401 3.003c1.155-2 4.043-2 5.197 0l7.355 12.748c1.154 2-.29 4.5-2.599 4.5H4.645c-2.309 0-3.752-2.5-2.598-4.5L9.4 3.003ZM12 8.25a.75.75 0 0 1 .75.75v3.75a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75Zm0 8.25a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z"
-                                    clip-rule="evenodd"
-                                />
-                            </svg>
-                        </div>
-                        <p class="text-sm font-medium">
-                            {{ defaultPasswordWarningMessage }}
-                        </p>
-                    </div>
-                </div>
-
                 <div
                     v-if="showUpdateNotice && versionReleaseInfo"
                     class="mb-4 rounded-lg border border-amber-200/70 bg-amber-50/90 px-4 py-3 text-amber-800 shadow-sm dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200"

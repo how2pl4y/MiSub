@@ -209,7 +209,7 @@ describe('settings page English translations', () => {
         expect(wrapper.text()).toContain('Backup and restore');
         expect(wrapper.text()).toContain('Export backup');
         expect(wrapper.text()).toContain('Administrator security settings');
-        expect(wrapper.text()).toContain('Change admin password');
+        expect(wrapper.text()).toContain('Manage your 1017K account');
         expectNoChineseOrKeys(wrapper.text());
     });
 });

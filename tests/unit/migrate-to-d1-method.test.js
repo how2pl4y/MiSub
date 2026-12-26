@@ -1,3 +1,4 @@
+import { authEnv } from './auth-1017-fixture.js';
 import { describe, expect, it } from 'vitest';
 import { handleApiRequest } from '../../functions/modules/api-router.js';
 
@@ -15,7 +16,7 @@ describe('POST-only data migration route', () => {
     it('does not run migration through GET requests', async () => {
         const response = await handleApiRequest(
             new Request('https://example.com/api/migrate_to_d1', { method: 'GET' }),
-            { MISUB_KV: createKv(), COOKIE_SECRET: 'test-secret' }
+            { MISUB_KV: createKv(), ...authEnv() }
         );
         expect(response.status).toBe(405);
         expect(response.headers.get('Allow')).toBe('POST');
@@ -24,7 +25,7 @@ describe('POST-only data migration route', () => {
     it('allows POST requests to continue through auth checks', async () => {
         const response = await handleApiRequest(
             new Request('https://example.com/api/migrate_to_d1', { method: 'POST' }),
-            { MISUB_KV: createKv(), COOKIE_SECRET: 'test-secret' }
+            { MISUB_KV: createKv(), ...authEnv() }
         );
         expect(response.status).toBe(401);
     });
@@ -32,7 +33,7 @@ describe('POST-only data migration route', () => {
     it('does not run migration through HEAD requests', async () => {
         const response = await handleApiRequest(
             new Request('https://example.com/api/migrate_to_d1', { method: 'HEAD' }),
-            { MISUB_KV: createKv(), COOKIE_SECRET: 'test-secret' }
+            { MISUB_KV: createKv(), ...authEnv() }
         );
         expect(response.status).toBe(405);
         expect(response.headers.get('Allow')).toBe('POST');

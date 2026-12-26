@@ -102,22 +102,6 @@ export async function fetchInitialData() {
     }
 }
 
-export async function login(password) {
-    try {
-        const data = await api.post('/api/login', { password });
-        return { success: true, data };
-    } catch (error) {
-        if (error instanceof APIError && error.status === 401) {
-            return {
-                success: false,
-                error: error.data?.message || error.data?.error || t('settings.loginFailed'),
-                errorType: 'auth',
-            };
-        }
-        return handleApiError(error, 'login');
-    }
-}
-
 // [核心修改] saveMisubs 现在接收并发送 profiles
 export async function saveMisubs(misubs, profiles) {
     try {

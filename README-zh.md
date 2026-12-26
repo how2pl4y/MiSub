@@ -133,7 +133,7 @@
 
 ### 🔐 安全与定制
 
-- **密码保护**: 管理界面由自定义密码保护
+- **统一认证**: 管理界面由 1017K 应用管理员授权保护
 - **高度可定制**: 自定义输出文件名、模板来源、规则级别等
 - **数据备份**: 支持导出/导入备份，并可推送/恢复到 WebDAV
 - **TG 推送**: 支持 Telegram 通知
@@ -236,12 +236,17 @@ wrangler d1 execute misub --file=schema.sql --remote
 
 在 `设置` → `环境变量` 中添加 **生产环境** 变量：
 
-**可选：**
+**1017K 认证（必需）**
 
 | 变量名 | 说明 | 示例 |
 |--------|------|------|
-| `ADMIN_PASSWORD` | 管理员登录密码 | `your_secure_password` (未设置则默认为 `admin`) |
-| `COOKIE_SECRET` | Cookie 加密密钥 | `64位随机字符串` (推荐留空，系统自动生成) |
+| `APP_ID` | 中心登记的应用 ID | `misub` |
+| `APP_ORIGIN` | 应用 HTTPS origin | `https://sub.example.com` |
+| `AUTH_ORIGIN` | 认证中心 HTTPS origin | `https://key.example.com` |
+| `APP_SECRET` | 与认证中心登记匹配的密钥 | 32 字节随机 base64url，Secret 类型 |
+| `TX_SECRET` | 独立事务和 CSRF 密钥 | 32 字节随机 base64url，Secret 类型 |
+
+Pages 的生产环境增加名为 `AUTH` 的 Service Binding，指向 `1017-key` Worker 的 `AuthService` 命名入口。中心登记回调地址 `${APP_ORIGIN}/auth/callback`，并授予指定用户应用角色 `admin`。
 
 **可选（按需设置）：**
 
@@ -296,9 +301,7 @@ git push origin main
 
 1. 部署完成后，公开页面默认 **不开启**（访问域名会显示伪装页）。
 2. 请直接访问 `您的域名/login` 进入登录页面。
-3. 输入设置的 `ADMIN_PASSWORD` 即可进入管理后台。
-    - **注意**：如果未设置 `ADMIN_PASSWORD`，默认密码为 **`admin`**。
-    - **首次登录**：使用默认密码登录后，系统会提示您立即在「设置」->「基础设置」中修改密码。
+3. 点击「使用 1017K 统一通行证登录」，获授应用 `admin` 角色后即可进入管理后台。
 
 ### 添加订阅
 

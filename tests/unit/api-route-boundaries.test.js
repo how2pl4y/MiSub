@@ -1,3 +1,4 @@
+import { authEnv } from './auth-1017-fixture.js';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { handleApiRequest } from '../../functions/modules/api-router.js';
 import { SettingsCache } from '../../functions/storage-adapter.js';
@@ -121,8 +122,7 @@ describe('API route access boundaries', () => {
                     { id: 'secret-profile', name: 'Private Profile' },
                 ]),
             }),
-            COOKIE_SECRET: 'stable-cookie-secret',
-            ADMIN_PASSWORD: 'secret-password',
+            ...authEnv(),
         };
 
         const response = await handleApiRequest(new Request('https://example.com/api/data'), env);
@@ -138,8 +138,7 @@ describe('API route access boundaries', () => {
     it('requires an admin session for management routes before dispatching handlers', async () => {
         const env = {
             MISUB_KV: createKv(),
-            COOKIE_SECRET: 'stable-cookie-secret',
-            ADMIN_PASSWORD: 'secret-password',
+            ...authEnv(),
         };
 
         const protectedRequests = [
@@ -159,7 +158,7 @@ describe('API route access boundaries', () => {
             const body = await response.json();
 
             expect(response.status).toBe(401);
-            expect(body).toEqual({ error: 'Unauthorized' });
+            expect(body.error.code).toBe('unauthenticated');
         }
     });
 });

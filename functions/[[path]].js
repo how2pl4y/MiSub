@@ -33,7 +33,7 @@ import { createDisguiseResponse } from './modules/disguise-page.js';
 import { StorageFactory, SettingsCache } from './storage-adapter.js';
 import { KV_KEY_SETTINGS, DEFAULT_SETTINGS as defaultSettings } from './modules/config.js';
 import { handleCronTrigger } from './modules/notifications.js';
-import { authMiddleware, renewAuthSession } from './modules/auth-middleware.js';
+import { authMiddleware, handleAuthRoute, requireAdmin } from './modules/auth-middleware.js';
 
 function parseCorsOrigins(env, requestUrl) {
     const configured = (env?.CORS_ORIGINS || '')
@@ -164,6 +164,22 @@ export async function onRequest(context) {
     const url = new URL(request.url);
 
     try {
+        const isAuthRoute = url.pathname.startsWith('/auth/');
+        const isDashboard = url.pathname === '/dashboard' || url.pathname.startsWith('/dashboard/');
+        if (isAuthRoute || isDashboard) {
+            // SDK transactions and cookies belong to the registered production origin.
+            if (env.APP_ORIGIN && url.origin !== env.APP_ORIGIN && request.method === 'GET') {
+                return Response.redirect(env.APP_ORIGIN + url.pathname + url.search, 303);
+            }
+            if (isAuthRoute) return handleAuthRoute(request, env);
+            const guard = await requireAdmin(request, env, { page: true });
+            if (!guard.ok) return guard.response;
+        }
+        if (url.pathname === '/signed-out') {
+            return new Response('<!doctype html><meta charset="utf-8"><title>MiSub</title><p>已退出 MiSub · Signed out</p><a href="/auth/login?returnTo=%2Fdashboard">1017K 统一通行证</a> · <a href="/">MiSub</a>', {
+                headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+            });
+        }
         const handleRequest = async () => {
             const settings = (await SettingsCache.get(env)) || {};
             const config = migrateConfigSettings({ ...defaultSettings, ...settings });
@@ -182,7 +198,9 @@ export async function onRequest(context) {
             // 路由分发
             if (url.pathname.startsWith('/api/')) {
                 // API 路由
-                return await handleApiRequest(request, env, context);
+                const response = await handleApiRequest(request, env, context);
+                response.headers.set('Cache-Control', 'no-store');
+                return response;
             } else if (isExplicitSubRoute || isCustomTokenRoute) {
                 // MiSub 订阅路由
                 return await handleMisubRequest(context);
@@ -300,28 +318,6 @@ export async function onRequest(context) {
                     );
                 }
 
-                const isProtectedSpaRoute =
-                    isSpaRoute &&
-                    url.pathname !== '/' &&
-                    url.pathname !== '/login' &&
-                    url.pathname !== customLoginPath &&
-                    !url.pathname.startsWith('/explore');
-
-                // Route protection for SPA pages
-                // If accessing a protected route without auth, redirect to login
-                // [Fix] Exclude /explore from auth check
-                // [Fix] Skip auth check on localhost to avoid port 8787/5173 sync issues during dev
-                // [Fix #400] When custom login path is set, accessing /login should NOT
-                // redirect to the custom path (that would expose the hidden admin URL).
-                // Instead return 404 so the custom path stays concealed.
-
-                if (isProtectedSpaRoute && !isLocalhost) {
-                    const isAuthenticated = await authMiddleware(request, env);
-                    if (!isAuthenticated) {
-                        return createDisguiseResponse(settings?.disguise, request.url);
-                    }
-                }
-
                 // [Smart Disguise] Check if we need to disguise the SPA/Root
                 // Only applies to non-static assets
                 if ((url.pathname === '/' || isSpaRoute) && !isStaticAsset) {
@@ -394,14 +390,7 @@ export async function onRequest(context) {
             corsOptions
         );
 
-        // Sliding session renewal: refresh active sessions after seven days.
-        // Login and logout manage the cookie themselves and must not be renewed here.
-        const isAuthCookieManagementRoute =
-            url.pathname === '/api/login' || url.pathname === '/api/logout';
-        if (isAuthCookieManagementRoute || request.method === 'OPTIONS') {
-            return response;
-        }
-        return await renewAuthSession(request, env, response);
+        return response;
     } catch (error) {
         // 全局错误处理
         console.error('[Main Handler Error]', error);

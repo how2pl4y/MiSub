@@ -1,82 +1,27 @@
-import { describe, it, expect, vi } from 'vitest';
-import { getCookieSecret, getAuthDebugInfo } from '../../functions/modules/utils.js';
-import { handleLogin } from '../../functions/modules/auth-middleware.js';
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest';
+import { handleAuthRoute, requireAdmin } from '../../functions/modules/auth-middleware.js';
+import { authEnv, origin, sessionCookie } from './auth-1017-fixture.js';
 
-function createLimitExceededKv() {
-    const values = new Map();
-    return {
-        async get(key) {
-            return values.get(key) ?? null;
-        },
-        async put() {
-            throw new Error('KV put() limit exceeded for the day.');
-        },
-        async delete() {
-            return undefined;
-        },
-    };
-}
-
-describe('auth gracefully handles exhausted KV write quota', () => {
-    it('uses COOKIE_SECRET without failing when KV cannot persist it', async () => {
-        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        const env = {
-            MISUB_KV: createLimitExceededKv(),
-            COOKIE_SECRET: 'stable-cookie-secret',
-            ADMIN_PASSWORD: 'secret-password',
-        };
-
-        try {
-            await expect(getCookieSecret(env)).resolves.toBe('stable-cookie-secret');
-            expect(warnSpy).toHaveBeenCalledWith(
-                '[Auth Storage] KV put skipped for SYSTEM_COOKIE_SECRET: KV put() limit exceeded for the day.'
-            );
-        } finally {
-            warnSpy.mockRestore();
-        }
+describe('1017K sessions are independent of MiSub KV credentials', () => {
+    it('starts a PKCE transaction without accessing KV', async () => {
+        const get = vi.fn().mockRejectedValue(new Error('KV paused'));
+        const env = { ...authEnv(), MISUB_KV: { get, put: get } };
+        const response = await handleAuthRoute(new Request(origin + '/auth/login?returnTo=%2Fdashboard'), env);
+        expect(response.status).toBe(303);
+        const target = new URL(response.headers.get('Location'));
+        expect(target.origin).toBe(env.AUTH_ORIGIN);
+        expect(target.searchParams.get('client_id')).toBe('misub');
+        expect(target.searchParams.get('code_challenge_method')).toBe('S256');
+        expect(response.headers.get('Set-Cookie')).toContain('HttpOnly; Secure');
+        expect(get).not.toHaveBeenCalled();
     });
 
-    it('still logs in when KV put quota is exceeded but COOKIE_SECRET is configured', async () => {
-        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        const env = {
-            MISUB_KV: createLimitExceededKv(),
-            COOKIE_SECRET: 'stable-cookie-secret',
-            ADMIN_PASSWORD: 'secret-password',
-        };
-        const request = new Request('https://example.com/api/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: 'secret-password' }),
-        });
-
-        try {
-            const response = await handleLogin(request, env);
-            const body = await response.json();
-
-            expect(response.status).toBe(200);
-            expect(body).toEqual({ success: true });
-            expect(warnSpy).toHaveBeenCalledWith(
-                '[Auth Storage] KV put skipped for SYSTEM_COOKIE_SECRET: KV put() limit exceeded for the day.'
-            );
-        } finally {
-            warnSpy.mockRestore();
-        }
-    });
-
-    it('auth_debug reports env COOKIE_SECRET without failing when KV put quota is exceeded', async () => {
-        const env = {
-            MISUB_KV: createLimitExceededKv(),
-            COOKIE_SECRET: 'stable-cookie-secret',
-            ADMIN_PASSWORD: 'secret-password',
-        };
-
-        await expect(getAuthDebugInfo(env)).resolves.toMatchObject({
-            hasKv: true,
-            cookieSecret: {
-                source: 'env',
-                hasRuntime: true,
-                hasKvValue: false,
-            },
-        });
+    it('rechecks each request against the center and rejects a revoked session', async () => {
+        const env = authEnv();
+        const request = () => new Request(origin + '/api/settings', { headers: { Cookie: sessionCookie } });
+        expect((await requireAdmin(request(), env)).ok).toBe(true);
+        env.AUTH.verifySession = async () => ({ ok: false, error: { code: 'unauthenticated', message: 'revoked' } });
+        expect((await requireAdmin(request(), env)).response.status).toBe(401);
     });
 });

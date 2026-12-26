@@ -41,11 +41,23 @@ const parseJson = async (response) => {
 
 export async function request(url, options = {}) {
     const { headers, body, ...rest } = options;
+    const resolvedHeaders = new Headers(buildHeaders(headers, body));
+    const method = (rest.method || 'GET').toUpperCase();
+    const pathname = url.split('?')[0];
+    const publicWrites = ['/api/public/guestbook', '/api/system/error_report'];
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) &&
+        (pathname.startsWith('/api/') || pathname.startsWith('/auth/logout')) &&
+        !publicWrites.includes(pathname)) {
+        const tokenResponse = await request('/auth/csrf', { signal: rest.signal, cache: 'no-store' });
+        const token = tokenResponse?.data?.csrfToken;
+        if (!token) throw new APIError('Authentication unavailable', 503);
+        resolvedHeaders.set('X-CSRF-Token', token);
+    }
     const response = await fetch(url, {
         credentials: 'include',
         ...rest,
         body,
-        headers: buildHeaders(headers, body),
+        headers: resolvedHeaders,
     });
 
     const data = await parseJson(response);
@@ -57,7 +69,7 @@ export async function request(url, options = {}) {
                 console.warn('[HTTP] Unauthorized handler failed:', error);
             }
         }
-        const message = data?.message || data?.error || `HTTP ${response.status}`;
+        const message = data?.message || data?.error?.message || data?.error || `HTTP ${response.status}`;
         throw new APIError(message, response.status, data);
     }
 

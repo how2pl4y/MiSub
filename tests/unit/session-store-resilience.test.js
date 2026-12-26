@@ -5,12 +5,12 @@ const apiMocks = vi.hoisted(() => ({
     fetchInitialData: vi.fn(),
     fetchPublicConfig: vi.fn(),
     login: vi.fn(),
-    apiGet: vi.fn(),
+    apiPost: vi.fn(),
 }));
 
 vi.mock('../../src/lib/api', () => apiMocks);
 vi.mock('../../src/lib/http.js', () => ({
-    api: { get: apiMocks.apiGet },
+    api: { post: apiMocks.apiPost },
 }));
 vi.mock('../../src/router', () => ({
     default: { push: vi.fn() },
@@ -93,7 +93,7 @@ describe('session store resilience', () => {
         const { useSessionStore } = await import('../../src/stores/session.js');
         const store = useSessionStore();
         store.sessionState = 'loggedIn';
-        apiMocks.apiGet.mockRejectedValue(new Error('network down'));
+        apiMocks.apiPost.mockRejectedValue(new Error('network down'));
         apiMocks.fetchInitialData.mockResolvedValue({ success: true, data: {} });
 
         const errorSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -105,46 +105,12 @@ describe('session store resilience', () => {
         }
     });
 
-    it('waits for session confirmation before redirecting after login', async () => {
+    it('does not mark login successful until the server confirms the session', async () => {
         const { useSessionStore } = await import('../../src/stores/session.js');
         const store = useSessionStore();
-        apiMocks.login.mockResolvedValue({ success: true, data: {} });
         apiMocks.fetchInitialData.mockResolvedValue({ success: true, data: {} });
         apiMocks.fetchPublicConfig.mockResolvedValue({ success: true, data: {} });
-
-        await store.login('password');
-
+        await store.checkSession();
         expect(store.sessionState).toBe('loggedIn');
-    });
-
-    it('keeps default-password warning from login response for immediate frontend display', async () => {
-        const { useSessionStore } = await import('../../src/stores/session.js');
-        const store = useSessionStore();
-
-        apiMocks.login.mockResolvedValue({
-            success: true,
-            data: {
-                securityWarning: {
-                    type: 'default_admin_password',
-                    shouldChangePassword: true,
-                    message: '当前正在使用默认管理员密码 admin，请登录后立即修改。',
-                },
-            },
-        });
-        apiMocks.fetchInitialData.mockResolvedValue({
-            success: true,
-            data: { config: { isDefaultPassword: true }, misubs: [], profiles: [] },
-        });
-        apiMocks.fetchPublicConfig.mockResolvedValue({
-            success: true,
-            data: { customLoginPath: 'login' },
-        });
-
-        await store.login('admin');
-
-        expect(store.securityWarning).toMatchObject({
-            type: 'default_admin_password',
-            shouldChangePassword: true,
-        });
     });
 });

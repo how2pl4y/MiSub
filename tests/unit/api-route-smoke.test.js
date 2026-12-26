@@ -17,6 +17,7 @@ vi.mock('../../functions/modules/auth-middleware.js', async (importOriginal) => 
     return {
         ...actual,
         // 冒烟只验证路由分发与 handler 可达性，鉴权边界由专门测试覆盖。
+        requireAdmin: vi.fn(async () => ({ ok: true })),
         authMiddleware: vi.fn(async () => true),
     };
 });

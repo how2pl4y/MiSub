@@ -1,5 +1,6 @@
 <script setup>
     import { computed, ref } from 'vue';
+    import { api } from '../../../../lib/http.js';
     import Switch from '../../../ui/Switch.vue';
     import CopyButton from '../../../ui/CopyButton.vue';
     import { useI18n } from '../../../../i18n/index.js';
@@ -74,16 +75,10 @@
         testResult.value = null;
 
         try {
-            const response = await fetch('/api/test_notification', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    botToken: props.settings.BotToken,
-                    chatId: props.settings.ChatID,
-                }),
+            const data = await api.post('/api/test_notification', {
+                botToken: props.settings.BotToken,
+                chatId: props.settings.ChatID,
             });
-
-            const data = await response.json();
             if (data.success) {
                 testResult.value = { success: true, message: t('settings.telegramTestSuccess') };
             } else {
