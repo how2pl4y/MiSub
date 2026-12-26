@@ -18,6 +18,7 @@
     import { parseCustomPageSource } from '../utils/custom-page-source.js';
     import { copyTextToClipboard } from '../utils/clipboard.js';
 
+    const props = defineProps({ viewerMode: { type: Boolean, default: false } });
     const isDev = import.meta.env.DEV;
 
     const NodePreviewModal = defineAsyncComponent(
@@ -116,7 +117,7 @@
     const selectedProfileForImport = ref(null);
 
     const handleGuestbookTrigger = () => {
-        if (guestbookConfig.value && guestbookConfig.value.enabled === false) {
+        if (props.viewerMode || guestbookConfig.value?.enabled === false) {
             showToast(t('publicProfiles.guestbookDisabled'), 'warning');
             return;
         }
@@ -131,7 +132,7 @@
         try {
             loading.value = true;
             error.value = null;
-            const data = await api.get('/api/public/profiles');
+            const data = await api.get(props.viewerMode ? '/api/viewer/profiles' : '/api/public/profiles');
             if (data.success) {
                 publicProfiles.value = data.data;
                 config.value = data.config || {};
@@ -216,7 +217,7 @@
     const previewProfileName = ref('');
 
     const handlePreview = (profile) => {
-        previewProfileId.value = profile.id;
+        previewProfileId.value = getProfileShareIdentifier(profile);
         previewProfileName.value = profile.name;
         showPreviewModal.value = true;
     };
@@ -302,7 +303,7 @@
         fetchPublicProfiles();
         await fetchClients();
         fetchClientVersions();
-        if (typeof window !== 'undefined') {
+        if (!props.viewerMode && typeof window !== 'undefined') {
             window.addEventListener('open-guestbook', handleGuestbookEvent);
         }
     });
@@ -441,7 +442,7 @@
 
             <template #guestbook>
                 <button
-                    v-if="guestbookConfig?.enabled !== false"
+                    v-if="!viewerMode && guestbookConfig?.enabled !== false"
                     @click="handleGuestbookTrigger"
                     class="px-6 py-2 bg-indigo-500 text-white rounded-lg"
                 >
@@ -720,6 +721,7 @@
         />
 
         <GuestbookModal
+            v-if="!viewerMode"
             :show="showGuestbookModal"
             :config="guestbookConfig"
             @close="showGuestbookModal = false"

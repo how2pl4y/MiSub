@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { isChunkLoadError, shouldReloadForChunkError } from '../utils/chunk-reload.js';
 import { t } from '../i18n/index.js';
+import { VIEWER_HOME } from '../shared/access-policy.js';
 
 /**
  * 解析路由页标题。
@@ -119,9 +120,12 @@ router.beforeEach((to) => {
         document.title = title ? `${title} - MISUB` : 'MISUB';
     }
 
+    const context = authContextResolver() || {};
+    if (context.state === 'loggedIn' && context.role === 'user' && to.path !== VIEWER_HOME) {
+        return { path: VIEWER_HOME, replace: true };
+    }
     if (!to.meta.requiresAuth) return true;
 
-    const context = authContextResolver() || {};
     if (context.state === 'loading') return true;
     if (context.state === 'loggedIn') return true;
 

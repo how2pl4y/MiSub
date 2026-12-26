@@ -1,4 +1,5 @@
 import { AuthError, create1017Key } from './1017k.js';
+import { getAppRole } from '../../src/shared/access-policy.js';
 
 const clients = new WeakMap();
 
@@ -27,11 +28,15 @@ export async function handleAuthRoute(request, env) {
     }
 }
 
-export async function requireAdmin(request, env, { page = false, csrf = false } = {}) {
+export async function requireAppUser(request, env, { page = false, csrf = false, adminOnly = false } = {}) {
     try {
         const key = getKey(request, env);
-        const result = await key.requireUser(request, { role: 'admin', mode: page ? 'page' : 'api' });
+        const result = await key.requireUser(request, { mode: page ? 'page' : 'api' });
         if (!result.ok) return result;
+        const role = getAppRole(result.user);
+        if (!role || (adminOnly && role !== 'admin')) {
+            return { ok: false, response: key.errorResponse(new AuthError('forbidden')) };
+        }
         if (csrf && !(await key.verifyCsrf(request))) {
             return { ok: false, response: key.errorResponse(new AuthError('forbidden')) };
         }
@@ -39,6 +44,14 @@ export async function requireAdmin(request, env, { page = false, csrf = false } 
     } catch {
         return { ok: false, response: unavailable() };
     }
+}
+
+export async function requireAdmin(request, env, options = {}) {
+    return requireAppUser(request, env, { ...options, adminOnly: true });
+}
+
+export async function isAppAuthenticated(request, env) {
+    return (await requireAppUser(request, env)).ok;
 }
 
 // Public and subscription routes use this check to decide whether to expose admin-only data.

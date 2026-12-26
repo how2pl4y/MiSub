@@ -23,13 +23,15 @@ vi.mock('../../src/utils/errorHandler.js', () => ({
 describe('session store resilience', () => {
     beforeEach(() => {
         setActivePinia(createPinia());
-        vi.clearAllMocks();
+        vi.resetAllMocks();
+        apiMocks.apiGet.mockResolvedValue({ ok: true, data: { user: { role: 'admin', permissions: [] } } });
     });
 
     it('falls back to the default login entry when public config cannot be fetched', async () => {
         const { useSessionStore } = await import('../../src/stores/session.js');
         const store = useSessionStore();
 
+        apiMocks.apiGet.mockRejectedValueOnce({ status: 401 });
         apiMocks.fetchInitialData.mockResolvedValue({
             success: false,
             error: '认证失败,请重新登录',
@@ -94,6 +96,7 @@ describe('session store resilience', () => {
         const { useSessionStore } = await import('../../src/stores/session.js');
         const store = useSessionStore();
         store.sessionState = 'loggedIn';
+        store.role = 'admin';
         apiMocks.apiPost.mockRejectedValue(new Error('network down'));
         apiMocks.fetchInitialData.mockResolvedValue({ success: true, data: {} });
 
@@ -118,6 +121,7 @@ describe('session store resilience', () => {
         const { useSessionStore } = await import('../../src/stores/session.js');
         const store = useSessionStore();
         store.sessionState = 'loggedIn';
+        store.role = 'admin';
         sessionStorage.setItem('misub_data_cache', 'private-data');
         apiMocks.apiGet.mockRejectedValue({ status: 401 });
         await store.verifyCurrentSession();
@@ -129,11 +133,37 @@ describe('session store resilience', () => {
         const { useSessionStore } = await import('../../src/stores/session.js');
         const store = useSessionStore();
         store.sessionState = 'loggedIn';
+        store.role = 'admin';
         apiMocks.apiGet.mockRejectedValueOnce({ status: 503 });
         await store.verifyCurrentSession();
         expect(store.sessionState).toBe('loggedIn');
         apiMocks.apiGet.mockResolvedValueOnce({ ok: true, data: { user: { role: 'member' } } });
         await store.verifyCurrentSession();
         expect(store.sessionState).toBe('loggedOut');
+    });
+    it('allows ordinary users to log in without requesting administrator data', async () => {
+        const { useSessionStore } = await import('../../src/stores/session.js');
+        const store = useSessionStore();
+        apiMocks.apiGet.mockResolvedValue({ ok: true, data: { user: { role: 'user', permissions: ['profiles.read'] } } });
+        apiMocks.fetchPublicConfig.mockResolvedValue({ success: true, data: { enablePublicPage: false } });
+        await store.checkSession();
+        expect(store.sessionState).toBe('loggedIn');
+        expect(store.role).toBe('user');
+        expect(store.homePath).toBe('/dashboard/subscriptions');
+        expect(store.isAdmin).toBe(false);
+        expect(apiMocks.fetchInitialData).not.toHaveBeenCalled();
+        expect(store.initialData).toBeNull();
+        await store.verifyCurrentSession();
+        expect(store.sessionState).toBe('loggedIn');
+    });
+
+    it('denies a user grant without the profile viewing permission', async () => {
+        const { useSessionStore } = await import('../../src/stores/session.js');
+        const store = useSessionStore();
+        apiMocks.apiGet.mockResolvedValue({ ok: true, data: { user: { role: 'user', permissions: [] } } });
+        apiMocks.fetchPublicConfig.mockResolvedValue({ success: true, data: {} });
+        await store.checkSession();
+        expect(store.sessionState).toBe('loggedOut');
+        expect(apiMocks.fetchInitialData).not.toHaveBeenCalled();
     });
 });

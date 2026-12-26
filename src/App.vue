@@ -17,10 +17,12 @@
     import RouteProgress from './components/ui/RouteProgress.vue';
     import { installRoutePrefetch, prefetchAllRoutes } from './utils/route-prefetch.js';
     import { readSessionPreference } from './utils/session-preference.js';
+    import { VIEWER_HOME } from './shared/access-policy.js';
 
     // Lazy components
     const Login = defineAsyncComponent(() => import('./components/modals/Login.vue'));
     const NotFound = defineAsyncComponent(() => import('./views/NotFound.vue'));
+    const PublicProfilesView = defineAsyncComponent(() => import('./views/PublicProfilesView.vue'));
     const Toast = defineAsyncComponent(() => import('./components/ui/Toast.vue'));
     const Footer = defineAsyncComponent(() => import('./components/layout/Footer.vue'));
     const Dashboard = defineAsyncComponent(
@@ -58,7 +60,7 @@
     const { initTheme } = themeStore;
 
     const sessionStore = useSessionStore();
-    const { sessionState } = storeToRefs(sessionStore);
+    const { sessionState, role, isAdmin } = storeToRefs(sessionStore);
     const { checkSession, login, logout } = sessionStore;
 
     const toastStore = useToastStore();
@@ -95,9 +97,10 @@
     configureAuthGuard(() => ({
         state: sessionState.value,
         loginPath: loginPath.value,
+        role: role.value,
     }));
 
-    const showModernNavBar = computed(() => isLoggedIn.value && layoutMode.value === 'modern');
+    const showModernNavBar = computed(() => isLoggedIn.value && isAdmin.value && layoutMode.value === 'modern');
     const shouldHidePublicBranding = computed(() => {
         if (isLoggedIn.value || !isPublicRoute.value) return false;
         return (
@@ -142,7 +145,7 @@
     );
 
     const showSavePrompt = computed(
-        () => layoutMode.value === 'modern' && (isDirty.value || saveState.value === 'success')
+        () => isAdmin.value && layoutMode.value === 'modern' && (isDirty.value || saveState.value === 'success')
     );
 
     const showLegacyD1MigrationModal = ref(false);
@@ -213,7 +216,7 @@
     watch(
         sessionState,
         async (newVal) => {
-            if (newVal === 'loggedIn') {
+            if (newVal === 'loggedIn' && isAdmin.value) {
                 await dataStore.fetchData();
 
                 try {
@@ -268,6 +271,10 @@
     };
 
     const redirectUnauthenticatedRoute = () => {
+        if (sessionState.value === 'loggedIn' && role.value === 'user') {
+            if (route.path !== VIEWER_HOME) router.replace(VIEWER_HOME).catch(() => {});
+            return;
+        }
         if (sessionState.value !== 'loggedOut' || !route.meta?.requiresAuth) return;
         if (route.path === loginPath.value) return;
         router
@@ -282,7 +289,7 @@
         redirectUnauthenticatedRoute();
     };
 
-    watch([sessionState, () => route.fullPath, loginPath], redirectUnauthenticatedRoute, {
+    watch([sessionState, role, () => route.fullPath, loginPath], redirectUnauthenticatedRoute, {
         immediate: true,
     });
 
@@ -305,6 +312,7 @@
         <Header
             v-else-if="showLegacyHeader"
             :is-logged-in="isLoggedIn"
+            :is-admin="isAdmin"
             :hide-branding="shouldHidePublicBranding"
             @logout="logout"
         />
@@ -345,7 +353,7 @@
                 </div>
             </div>
 
-            <template v-else-if="isLoggedIn">
+            <template v-else-if="isLoggedIn && isAdmin">
                 <div
                     v-if="showUpdateNotice && versionReleaseInfo"
                     class="mb-4 rounded-lg border border-amber-200/70 bg-amber-50/90 px-4 py-3 text-amber-800 shadow-sm dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200"
@@ -398,6 +406,8 @@
 
                 <Dashboard v-else />
             </template>
+
+            <PublicProfilesView v-else-if="isLoggedIn" viewer-mode />
 
             <!-- PUBLIC ROUTE VIEW (Not logged in, but isPublic) -->
             <template v-else-if="isPublicRoute">

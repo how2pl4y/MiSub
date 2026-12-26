@@ -948,7 +948,7 @@ export async function handleSettingsReset(env) {
  * @param {Object} env - Cloudflare环境对象
  * @returns {Promise<Response>} HTTP响应
  */
-export async function handlePublicProfilesRequest(env) {
+export async function handlePublicProfilesRequest(env, { viewer = false } = {}) {
     try {
         const storageAdapter = await getStorageAdapter(env);
         const cachedSettings = await SettingsCache.get(env);
@@ -999,10 +999,20 @@ export async function handlePublicProfilesRequest(env) {
                 name: p.name,
                 description: p.description || '',
                 customId: p.customId,
+                linkId: p.linkId,
                 updatedAt: p.updatedAt,
                 subscriptionCount: (p.subscriptions || []).length,
                 manualNodeCount: (p.manualNodes || []).length,
             }));
+
+        // Signed-in viewers only receive the public group catalog and link settings.
+        if (viewer) {
+            return createJsonResponse({
+                success: true,
+                data: publicProfiles,
+                config: { profileToken, defaultLocale, hero, announcement, guestbook: { enabled: false } },
+            }, 200, { 'Cache-Control': 'no-store' });
+        }
 
         // Custom Page Config
         const customPage = {

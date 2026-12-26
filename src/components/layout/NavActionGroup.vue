@@ -15,6 +15,7 @@
             type: Boolean,
             default: false,
         },
+        isAdmin: { type: Boolean, default: true },
         showExplore: {
             type: Boolean,
             default: false,
@@ -133,7 +134,7 @@
 
         <template v-if="isLoggedIn">
             <button
-                v-if="showSettings"
+                v-if="isAdmin && showSettings"
                 @click="emit('openSettings')"
                 :class="buildBtnClass('neutral')"
                 :title="t('nav.settings')"
@@ -143,6 +144,7 @@
             </button>
 
             <button
+                v-if="isAdmin"
                 @click="emit('toggleLayout')"
                 :class="buildBtnClass('neutral')"
                 :title="t('actions.toggleLayout')"

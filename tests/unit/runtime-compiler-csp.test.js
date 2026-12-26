@@ -80,6 +80,7 @@ describe('严格 CSP 下的首页渲染（runtime template regression）', () =>
         const { useSessionStore } = await import('../../src/stores/session.js');
         const session = useSessionStore();
         session.sessionState = 'loggedIn';
+        session.role = 'admin';
 
         const router = createRouter({
             history: createMemoryHistory(),

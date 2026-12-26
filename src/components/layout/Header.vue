@@ -5,6 +5,7 @@
     import BrandLogo from './BrandLogo.vue';
     import NavActionGroup from './NavActionGroup.vue';
     import { useI18n } from '../../i18n/index.js';
+    import { VIEWER_HOME } from '../../shared/access-policy.js';
 
     const uiStore = useUIStore();
     const sessionStore = useSessionStore();
@@ -30,6 +31,7 @@
 
     const props = defineProps({
         isLoggedIn: Boolean,
+        isAdmin: { type: Boolean, default: true },
         hideBranding: {
             type: Boolean,
             default: false,
@@ -50,19 +52,20 @@
                 <div class="flex justify-between items-center h-16 md:h-[76px]">
                     <BrandLogo
                         v-if="!hideBranding"
-                        :to="isLoggedIn ? '/dashboard' : '/'"
+                        :to="isLoggedIn ? (isAdmin ? '/dashboard' : VIEWER_HOME) : '/'"
                         text-size-class="text-lg"
                         :icon-size="32"
                     />
                     <router-link
                         v-else
-                        :to="isLoggedIn ? '/dashboard' : '/'"
+                        :to="isLoggedIn ? (isAdmin ? '/dashboard' : VIEWER_HOME) : '/'"
                         class="text-sm font-semibold tracking-[0.24em] uppercase text-gray-500 dark:text-gray-400"
                         >{{ t('app.home') }}</router-link
                     >
 
                     <NavActionGroup
                         :is-logged-in="isLoggedIn"
+                        :is-admin="isAdmin"
                         :show-explore="false"
                         :show-settings="true"
                         :show-login-button="!shouldHideLoginButton"

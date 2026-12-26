@@ -246,7 +246,7 @@ wrangler d1 execute misub --file=schema.sql --remote
 | `APP_SECRET` | 与认证中心登记匹配的密钥 | 32 字节随机 base64url，Secret 类型 |
 | `TX_SECRET` | 独立事务和 CSRF 密钥 | 32 字节随机 base64url，Secret 类型 |
 
-Pages 的生产环境增加名为 `AUTH` 的 Service Binding，指向 `1017-key` Worker 的 `AuthService` 命名入口。中心登记回调地址 `${APP_ORIGIN}/auth/callback`，并授予指定用户应用角色 `admin`。登录页与导航栏使用同版本的 `public/assets/1017k-ui.js` 组件，支持头像、账号菜单、个人资料、安全设置、应用授权及退出登录。
+Pages 的生产环境增加名为 `AUTH` 的 Service Binding，指向 `1017-key` Worker 的 `AuthService` 命名入口。中心登记回调地址 `${APP_ORIGIN}/auth/callback`，并按角色授予应用权限：`admin` 管理员拥有全部管理权限（清单见 `src/shared/access-policy.js`）；普通 `user` 仅需 `profiles.read`，只可浏览已启用的公开订阅组及复制、导入订阅链接。登录页与导航栏使用同版本的 `public/assets/1017k-ui.js` 组件，支持头像、账号菜单、个人资料、安全设置、应用授权及退出登录。
 
 **可选（按需设置）：**
 

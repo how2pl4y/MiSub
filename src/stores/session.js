@@ -1,4 +1,5 @@
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { getAppRole, getRoleHome } from '../shared/access-policy.js';
 import { defineStore } from 'pinia';
 import { fetchInitialData, fetchPublicConfig } from '../lib/api';
 import { api } from '../lib/http.js';
@@ -8,6 +9,9 @@ import { t } from '../i18n/index.js';
 
 export const useSessionStore = defineStore('session', () => {
     const sessionState = ref('loading'); // loading, loggedIn, loggedOut
+    const role = ref(null);
+    const isAdmin = computed(() => role.value === 'admin');
+    const homePath = computed(() => getRoleHome(role.value));
     const initialData = ref(null);
     const subscriptionConfig = ref({}); // [NEW] Added subscriptionConfig
     const securityWarning = ref(null);
@@ -37,54 +41,64 @@ export const useSessionStore = defineStore('session', () => {
     }); // Default true until fetched
     const hasLoadedPublicConfig = ref(false);
 
+    function clearAdminData() {
+        initialData.value = null;
+        subscriptionConfig.value = {};
+        securityWarning.value = null;
+        useDataStore().clearCachedData();
+    }
+
     async function checkSession() {
-        // Parallel fetch of initial data (auth check) and public config
-        const [dataResult, pConfigResult] = await Promise.all([
-            fetchInitialData(),
+        // Check the 1017K role before fetching any privileged MiSub data.
+        const [identity, pConfigResult] = await Promise.all([
+            api.get('/auth/me', { cache: 'no-store' })
+                .then((result) => ({ user: result?.data?.user }))
+                .catch((error) => ({ error })),
             fetchPublicConfig(),
         ]);
 
-        // Update public config
         if (pConfigResult.success) {
             publicConfig.value = pConfigResult.data;
             hasLoadedPublicConfig.value = true;
         } else if (!hasLoadedPublicConfig.value) {
-            // Fail closed on the first load; preserve a known-good config on later retries.
             publicConfig.value = {
                 ...disabledPublicConfig,
                 customPage: { ...disabledPublicConfig.customPage },
             };
         }
 
+        const nextRole = getAppRole(identity.user);
+        if (!nextRole) {
+            clearAdminData();
+            role.value = null;
+            sessionState.value = 'loggedOut';
+            if (identity.error && ![401, 403].includes(identity.error.status)) {
+                handleError(identity.error, t('settings.sessionCheckContext'));
+            }
+            return;
+        }
+
+        if (nextRole === 'user') {
+            clearAdminData();
+            role.value = 'user';
+            sessionState.value = 'loggedIn';
+            return;
+        }
+
+        const dataResult = await fetchInitialData();
         if (dataResult.success) {
             initialData.value = dataResult.data;
-            if (dataResult.data.config) {
-                subscriptionConfig.value = dataResult.data.config;
-            }
-
-            // 直接注入数据到 dataStore，避免 Dashboard 重复请求
-            const dataStore = useDataStore();
-            dataStore.hydrateFromData(dataResult.data);
-
+            subscriptionConfig.value = dataResult.data.config || {};
+            useDataStore().hydrateFromData(dataResult.data);
+            role.value = 'admin';
             sessionState.value = 'loggedIn';
         } else {
-            // Auth failed or other error
-            initialData.value = null;
-            subscriptionConfig.value = {};
-            useDataStore().clearCachedData();
-            if (dataResult.errorType === 'auth') {
-                sessionState.value = 'loggedOut';
-            } else {
-                // Network or other error, still show logged out
-                console.error('Session check failed:', dataResult.error);
-                handleError(
-                    new Error(dataResult.error || t('settings.sessionCheckFailed')),
-                    t('settings.sessionCheckContext'),
-                    {
-                        errorType: dataResult.errorType,
-                    }
-                );
-                sessionState.value = 'loggedOut';
+            clearAdminData();
+            role.value = null;
+            sessionState.value = 'loggedOut';
+            if (dataResult.errorType !== 'auth') {
+                handleError(new Error(dataResult.error || t('settings.sessionCheckFailed')),
+                    t('settings.sessionCheckContext'), { errorType: dataResult.errorType });
             }
         }
     }
@@ -96,10 +110,8 @@ export const useSessionStore = defineStore('session', () => {
     async function handleUnauthorized() {
         if (sessionState.value !== 'loggedIn') return false;
         sessionState.value = 'loggedOut';
-        initialData.value = null;
-        subscriptionConfig.value = {};
-        securityWarning.value = null;
-        useDataStore().clearCachedData();
+        role.value = null;
+        clearAdminData();
         return true;
     }
 
@@ -112,7 +124,14 @@ export const useSessionStore = defineStore('session', () => {
         if (sessionVerification) return sessionVerification;
         sessionVerification = api.get('/auth/me', { cache: 'no-store' })
             .then(async (result) => {
-                if (result?.data?.user?.role !== 'admin') await handleUnauthorized();
+                const nextRole = getAppRole(result?.data?.user);
+                if (!nextRole) {
+                    await handleUnauthorized();
+                } else if (nextRole !== role.value) {
+                    // Full navigation discards admin-only data already held in memory.
+                    clearAdminData();
+                    window.location.replace(getRoleHome(nextRole));
+                }
             })
             .catch(async (error) => {
                 if (error.status === 401 || error.status === 403) await handleUnauthorized();
@@ -133,9 +152,13 @@ export const useSessionStore = defineStore('session', () => {
         }
 
         if (!logoutConfirmed) {
-            const sessionCheck = await fetchInitialData();
-            if (sessionCheck.success || sessionCheck.errorType !== 'auth') {
-                sessionState.value = 'loggedIn';
+            try {
+                const current = await api.get('/auth/me', { cache: 'no-store' });
+                logoutConfirmed = !getAppRole(current?.data?.user);
+            } catch (error) {
+                logoutConfirmed = error.status === 401 || error.status === 403;
+            }
+            if (!logoutConfirmed) {
                 handleError(new Error(t('settings.logoutFailed')), t('settings.logoutContext'), {
                     errorType: 'logout_failed',
                 });
@@ -144,20 +167,16 @@ export const useSessionStore = defineStore('session', () => {
         }
 
         sessionState.value = 'loggedOut';
-        initialData.value = null;
-        subscriptionConfig.value = {};
-        securityWarning.value = null;
-
-        // 清除缓存数据
-        const dataStore = useDataStore();
-        dataStore.clearCachedData();
-
-        // 跳转到首页（公开页）
+        role.value = null;
+        clearAdminData();
         window.location.assign('/signed-out');
     }
 
     return {
         sessionState,
+        role,
+        isAdmin,
+        homePath,
         initialData,
         publicConfig,
         subscriptionConfig,

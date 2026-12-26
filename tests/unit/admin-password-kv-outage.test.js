@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { handleApiRequest } from '../../functions/modules/api-router.js';
-import { handleAuthRoute, requireAdmin } from '../../functions/modules/auth-middleware.js';
+import { handleAuthRoute, requireAdmin, requireAppUser } from '../../functions/modules/auth-middleware.js';
+import { onRequest } from '../../functions/[[path]].js';
 import { authEnv, origin, sessionCookie } from './auth-1017-fixture.js';
 
 describe('1017K administrator access', () => {
@@ -41,5 +42,35 @@ describe('1017K administrator access', () => {
         const env = authEnv();
         env.AUTH.verifySession = vi.fn().mockRejectedValue(new Error('offline'));
         expect((await requireAdmin(request(), env)).response.status).toBe(503);
+    });
+    it('only grants ordinary users the enabled public profile catalog', async () => {
+        const records = {
+            worker_settings_v1: JSON.stringify({ profileToken: 'profiles', enablePublicPage: false, externalApi: { tokens: [{ token: 'secret-api' }] } }),
+            misub_profiles_v1: JSON.stringify([
+                { id: 'public-id', linkId: 'rotated-link', name: 'Public', isPublic: true, enabled: true, subscriptions: ['source-id'] },
+                { id: 'private-id', name: 'Private', isPublic: false, enabled: true },
+                { id: 'disabled-id', name: 'Disabled', isPublic: true, enabled: false },
+            ]),
+        };
+        const env = { ...authEnv('user'), MISUB_KV: { get: async (key) => records[key] ?? null, put: async () => {}, delete: async () => {} } };
+        const request = (path, method = 'GET') => new Request(origin + path, { method, headers: { Cookie: sessionCookie } });
+        const response = await handleApiRequest(request('/api/viewer/profiles'), env);
+        expect(response.status).toBe(200);
+        const body = await response.json();
+        expect(body.data).toHaveLength(1);
+        expect(body.data[0]).toMatchObject({ id: 'public-id', linkId: 'rotated-link', name: 'Public', subscriptionCount: 1 });
+        expect(JSON.stringify(body)).not.toMatch(/private-id|disabled-id|source-id|secret-api/);
+        for (const path of ['/api/data', '/api/settings', '/api/system/export', '/api/misubs', '/api/guestbook/manage']) {
+            expect((await handleApiRequest(request(path), env)).status).toBe(403);
+        }
+        expect((await handleApiRequest(request('/api/viewer/profiles', 'POST'), env)).status).toBe(405);
+        expect((await requireAppUser(request('/api/viewer/profiles'), authEnv('user', []))).response.status).toBe(403);
+        expect((await requireAppUser(request('/api/viewer/profiles'), authEnv('user', ['profiles.write']))).response.status).toBe(403);
+        const dashboard = await onRequest({ request: request('/dashboard/settings'), env });
+        expect(dashboard.status).toBe(303);
+        expect(dashboard.headers.get('Location')).toBe('/dashboard/subscriptions');
+        const viewer = await onRequest({ request: request('/dashboard/subscriptions'), env,
+            next: () => new Response('<html>MiSub</html>', { headers: { 'Content-Type': 'text/html' } }) });
+        expect(viewer.status).toBe(200);
     });
 });

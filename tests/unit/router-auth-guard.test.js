@@ -33,4 +33,11 @@ describe('router authentication guard', () => {
 
         expect(router.currentRoute.value.path).toBe('/explore');
     });
+    it('routes an ordinary user exclusively to the public subscription-group workspace', async () => {
+        configureAuthGuard(() => ({ state: 'loggedIn', role: 'user', loginPath: '/login' }));
+        for (const path of ['/dashboard', '/dashboard/settings', '/dashboard/nodes', '/dashboard/groups', '/']) {
+            await router.push(path);
+            expect(router.currentRoute.value.path).toBe('/dashboard/subscriptions');
+        }
+    });
 });

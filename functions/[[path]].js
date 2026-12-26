@@ -33,7 +33,8 @@ import { createDisguiseResponse } from './modules/disguise-page.js';
 import { StorageFactory, SettingsCache } from './storage-adapter.js';
 import { KV_KEY_SETTINGS, DEFAULT_SETTINGS as defaultSettings } from './modules/config.js';
 import { handleCronTrigger } from './modules/notifications.js';
-import { authMiddleware, handleAuthRoute, requireAdmin } from './modules/auth-middleware.js';
+import { isAppAuthenticated, handleAuthRoute, requireAppUser } from './modules/auth-middleware.js';
+import { VIEWER_HOME } from '../src/shared/access-policy.js';
 
 function parseCorsOrigins(env, requestUrl) {
     const configured = (env?.CORS_ORIGINS || '')
@@ -172,8 +173,17 @@ export async function onRequest(context) {
                 return Response.redirect(env.APP_ORIGIN + url.pathname + url.search, 303);
             }
             if (isAuthRoute) return handleAuthRoute(request, env);
-            const guard = await requireAdmin(request, env, { page: true });
+            const guard = await requireAppUser(request, env, { page: true });
             if (!guard.ok) return guard.response;
+            if (guard.user.role === 'user' && url.pathname !== VIEWER_HOME) {
+                if (request.method !== 'GET' && request.method !== 'HEAD') {
+                    return createJsonResponse({ error: 'Forbidden' }, 403);
+                }
+                return new Response(null, {
+                    status: 303,
+                    headers: { Location: VIEWER_HOME, 'Cache-Control': 'no-store' },
+                });
+            }
         }
         if (url.pathname === '/signed-out') {
             return securityHeadersMiddleware(request, () => new Response(`<!doctype html>
@@ -270,7 +280,7 @@ export async function onRequest(context) {
                     url.pathname === '/favicon.ico' ||
                     url.pathname === '/favicon.png';
                 if (isBrandAsset && settings?.disguise?.enabled) {
-                    const isAuthenticated = await authMiddleware(request, env);
+                    const isAuthenticated = await isAppAuthenticated(request, env);
                     if (!isAuthenticated) {
                         // 品牌资源是图片请求：回伪装 HTML 页既没意义，又会因为
                         // 响应体是 HTML 被 CDN 当成静态资源缓存（线上实测 4 小时），

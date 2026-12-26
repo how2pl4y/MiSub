@@ -1,7 +1,7 @@
 import { StorageFactory } from '../../storage-adapter.js';
 import { KV_KEY_SETTINGS } from '../config.js';
 import { createDisguiseResponse } from '../disguise-page.js';
-import { authMiddleware } from '../auth-middleware.js';
+import { isAppAuthenticated } from '../auth-middleware.js';
 
 function normalizeLoginPath(customLoginPath) {
     if (typeof customLoginPath !== 'string') return '/login';
@@ -62,7 +62,7 @@ export async function handleDisguiseRequest(context, preloadedSettings = null) {
 
     // 2. Check Authentication
     // If user is already logged in, they bypass disguise.
-    const isAuthenticated = await authMiddleware(request, env);
+    const isAuthenticated = await isAppAuthenticated(request, env);
     if (isAuthenticated) {
         return null; // Proceed
     }

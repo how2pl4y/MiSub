@@ -11,7 +11,7 @@ import {
     JSON_BODY_LIMITS,
     readJsonWithLimit,
 } from './utils.js';
-import { requireAdmin } from './auth-middleware.js';
+import { requireAdmin, requireAppUser } from './auth-middleware.js';
 import {
     handleDataRequest,
     handleMisubsSave,
@@ -102,6 +102,15 @@ export async function handleApiRequest(request, env, context = null) {
 
     if (['/login', '/logout', '/settings/password', '/auth_debug', '/auth_check'].includes(path)) {
         return createJsonResponse({ error: 'Use 1017K authentication' }, 410);
+    }
+
+    if (path === '/viewer/profiles') {
+        if (request.method !== 'GET') {
+            return createJsonResponse({ error: 'Method Not Allowed' }, 405, { Allow: 'GET' });
+        }
+        const guard = await requireAppUser(request, env);
+        if (!guard.ok) return guard.response;
+        return handlePublicProfilesRequest(env, { viewer: true });
     }
 
     const isPublic = ['/public_config', '/config', '/public/profiles', '/public/preview',
