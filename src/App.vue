@@ -160,9 +160,20 @@
 
     // hover / focus / 触摸时预取路由 chunk；登录后空闲时再预热全部路由
     let disposeRoutePrefetch = null;
+    let accountChannel = null;
+    const recheckAccount = () => sessionStore.verifyCurrentSession();
+    const recheckRestoredPage = (event) => {
+        if (event.persisted) recheckAccount();
+    };
 
     onMounted(async () => {
         window.addEventListener('misub:unauthorized', handleUnauthorized);
+        window.addEventListener('focus', recheckAccount);
+        window.addEventListener('pageshow', recheckRestoredPage);
+        if ('BroadcastChannel' in window) {
+            accountChannel = new BroadcastChannel('1017k-v1');
+            accountChannel.addEventListener('message', recheckAccount);
+        }
         initTheme();
         disposeRoutePrefetch = installRoutePrefetch(router);
         const runIdle =
@@ -173,6 +184,9 @@
 
     onUnmounted(() => {
         window.removeEventListener('misub:unauthorized', handleUnauthorized);
+        window.removeEventListener('focus', recheckAccount);
+        window.removeEventListener('pageshow', recheckRestoredPage);
+        accountChannel?.close();
         if (disposeRoutePrefetch) disposeRoutePrefetch();
     });
 
@@ -281,7 +295,7 @@
 
 <template>
     <div
-        :class="theme"
+        :class="[theme, { 'has-mobile-nav': showModernNavBar }]"
         class="min-h-screen flex flex-col text-gray-800 dark:text-gray-200 transition-colors duration-300 bg-gray-100 dark:bg-slate-950"
     >
         <RouteProgress :active="navPending" />
@@ -299,7 +313,8 @@
             :class="[
                 isCustomPageFullWidth
                     ? 'grow w-full min-h-[100dvh]'
-                    : 'grow w-full py-6 pb-24 md:pb-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8',
+                    : 'grow w-full py-6 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8',
+                !isCustomPageFullWidth && (showModernNavBar ? 'lg:pb-6' : 'md:pb-6'),
                 {
                     'flex items-center justify-center': shouldCenterMain,
                     'ios-header-padding': showLegacyHeader,

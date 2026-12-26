@@ -1,5 +1,6 @@
 <script setup>
-    import { computed } from 'vue';
+    import { computed, onMounted, onUnmounted, ref } from 'vue';
+    import { useThemeStore } from '../../stores/theme.js';
     import { useRoute } from 'vue-router';
     import BaseIcon from '../ui/BaseIcon.vue';
     import ThemeToggle from '../features/ThemeToggle.vue';
@@ -47,6 +48,20 @@
     const emit = defineEmits(['openSettings', 'toggleLayout', 'logout']);
     const route = useRoute();
     const { t } = useI18n();
+    const themeStore = useThemeStore();
+    const compactAccount = ref(false);
+    let narrowScreen;
+
+    function updateCompactAccount() {
+        compactAccount.value = narrowScreen.matches;
+    }
+
+    onMounted(() => {
+        narrowScreen = window.matchMedia('(max-width: 1279px)');
+        updateCompactAccount();
+        narrowScreen.addEventListener('change', updateCompactAccount);
+    });
+    onUnmounted(() => narrowScreen?.removeEventListener('change', updateCompactAccount));
     const showPublicFeedback = computed(
         () => !props.isLoggedIn && (route.name === 'Home' || route.name === 'Explore')
     );
@@ -136,14 +151,22 @@
                 <BaseIcon :path="NAV_ICONS.layout" className="h-5 w-5" />
             </button>
 
-            <button
-                @click="emit('logout')"
-                :class="buildBtnClass('danger')"
-                :title="t('actions.logout')"
-                :aria-label="t('actions.logout')"
+            <key1017-account
+                :theme="themeStore.theme"
+                :compact="compactAccount ? '' : undefined"
+                :return-to="route.fullPath"
+                :label="t('actions.login')"
+                class="shrink-0"
             >
-                <BaseIcon :path="NAV_ICONS.logout" className="h-5 w-5" />
-            </button>
+                <button
+                    @click="emit('logout')"
+                    :class="buildBtnClass('danger')"
+                    :title="t('actions.logout')"
+                    :aria-label="t('actions.logout')"
+                >
+                    <BaseIcon :path="NAV_ICONS.logout" className="h-5 w-5" />
+                </button>
+            </key1017-account>
         </template>
 
         <template v-else>

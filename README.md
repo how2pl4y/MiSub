@@ -125,7 +125,7 @@ If schema initialization fails in the CLI, run the latest `schema.sql` manually 
 - `APP_SECRET`, `TX_SECRET`: independent 32-byte base64url runtime secrets. Set `APP_SECRET` to the value registered with 1017K.
 - `AUTH`: Pages Service Binding targeting `1017-key` with named entrypoint `AuthService`.
 
-Register the application with callback `${APP_ORIGIN}/auth/callback` in 1017K and grant the `admin` role to authorized administrators. Sign in at `/auth/login?returnTo=/dashboard`. Existing subscription links, external management API tokens and cron credentials retain their original authorization.
+Register the application with callback `${APP_ORIGIN}/auth/callback` in 1017K and grant the `admin` role to authorized administrators. Sign in at `/auth/login?returnTo=/dashboard`. The login page and account menu use the same-version, self-hosted `public/assets/1017k-ui.js` components for profile, security, granted apps and session logout. Existing subscription links, external management API tokens and cron credentials retain their original authorization.
 - `CORS_ORIGINS`: allowed browser origins for API requests.
 - `CRON_SECRET`: secret used by external cron triggers.
 - `MISUB_PUBLIC_URL`: public site URL used to generate subscription conversion callback URLs.

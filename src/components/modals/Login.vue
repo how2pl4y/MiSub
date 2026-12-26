@@ -2,17 +2,18 @@
     import { computed, ref } from 'vue';
     import { useRoute } from 'vue-router';
     import { useI18n } from '../../i18n/index.js';
+    import { useThemeStore } from '../../stores/theme.js';
     import logoUrl from '../../assets/logo.png';
 
     defineProps({ login: Function });
     const { t } = useI18n();
     const route = useRoute();
     const logoFailed = ref(false);
-    const loginUrl = computed(() => {
+    const themeStore = useThemeStore();
+    const returnTo = computed(() => {
         const target = route?.query?.redirect;
-        const returnTo = typeof target === 'string' && /^\/dashboard(?:[/?]|$)/.test(target)
+        return typeof target === 'string' && /^\/dashboard(?:[/?]|$)/.test(target)
             ? target.split('#')[0] : '/dashboard';
-        return '/auth/login?returnTo=' + encodeURIComponent(returnTo);
     });
 </script>
 
@@ -67,12 +68,18 @@
                 </div>
             </div>
 
-            <a
-                :href="loginUrl"
-                class="block w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 px-5 py-3 text-center text-white font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-indigo-400"
-            >
-                {{ t('login.continueWith1017Key') }}
-            </a>
+            <div class="flex justify-center">
+                <key1017-login-button
+                    :key="returnTo + t('login.continueWith1017Key')"
+                    :return-to="returnTo"
+                    :label="t('login.continueWith1017Key')"
+                    :theme="themeStore.theme"
+                >
+                    <a :href="'/auth/login?returnTo=' + encodeURIComponent(returnTo)">
+                        {{ t('login.continueWith1017Key') }}
+                    </a>
+                </key1017-login-button>
+            </div>
         </div>
 
         <div class="mt-8 text-center animate-fade-in-up animation-delay-300">

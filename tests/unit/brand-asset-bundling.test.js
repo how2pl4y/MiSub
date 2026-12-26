@@ -38,6 +38,7 @@ describe('品牌图标使用打包资源', () => {
         const img = wrapper.get('img');
         expect(img.attributes('src')).not.toBe('/logo.png');
         expect(img.attributes('src')).toMatch(/logo/i);
+        expect(wrapper.get('key1017-login-button').attributes('return-to')).toBe('/dashboard');
         wrapper.unmount();
     });
 });

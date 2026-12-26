@@ -6,11 +6,12 @@ const apiMocks = vi.hoisted(() => ({
     fetchPublicConfig: vi.fn(),
     login: vi.fn(),
     apiPost: vi.fn(),
+    apiGet: vi.fn(),
 }));
 
 vi.mock('../../src/lib/api', () => apiMocks);
 vi.mock('../../src/lib/http.js', () => ({
-    api: { post: apiMocks.apiPost },
+    api: { post: apiMocks.apiPost, get: apiMocks.apiGet },
 }));
 vi.mock('../../src/router', () => ({
     default: { push: vi.fn() },
@@ -112,5 +113,27 @@ describe('session store resilience', () => {
         apiMocks.fetchPublicConfig.mockResolvedValue({ success: true, data: {} });
         await store.checkSession();
         expect(store.sessionState).toBe('loggedIn');
+    });
+    it('clears cached workspace data when the account menu session is revoked', async () => {
+        const { useSessionStore } = await import('../../src/stores/session.js');
+        const store = useSessionStore();
+        store.sessionState = 'loggedIn';
+        sessionStorage.setItem('misub_data_cache', 'private-data');
+        apiMocks.apiGet.mockRejectedValue({ status: 401 });
+        await store.verifyCurrentSession();
+        expect(store.sessionState).toBe('loggedOut');
+        expect(sessionStorage.getItem('misub_data_cache')).toBeNull();
+    });
+
+    it('keeps current workspace state during an account service outage and rejects a non-admin role', async () => {
+        const { useSessionStore } = await import('../../src/stores/session.js');
+        const store = useSessionStore();
+        store.sessionState = 'loggedIn';
+        apiMocks.apiGet.mockRejectedValueOnce({ status: 503 });
+        await store.verifyCurrentSession();
+        expect(store.sessionState).toBe('loggedIn');
+        apiMocks.apiGet.mockResolvedValueOnce({ ok: true, data: { user: { role: 'member' } } });
+        await store.verifyCurrentSession();
+        expect(store.sessionState).toBe('loggedOut');
     });
 });

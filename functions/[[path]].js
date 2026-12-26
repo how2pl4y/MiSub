@@ -176,9 +176,15 @@ export async function onRequest(context) {
             if (!guard.ok) return guard.response;
         }
         if (url.pathname === '/signed-out') {
-            return new Response('<!doctype html><meta charset="utf-8"><title>MiSub</title><p>已退出 MiSub · Signed out</p><a href="/auth/login?returnTo=%2Fdashboard">1017K 统一通行证</a> · <a href="/">MiSub</a>', {
+            return securityHeadersMiddleware(request, () => new Response(`<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MiSub · 已退出</title>
+<style>body{margin:0;min-height:100dvh;display:grid;place-items:center;font:16px system-ui;color-scheme:light dark;background:light-dark(#f3f4f6,#0f172a)}main{max-width:420px;margin:24px;padding:32px;text-align:center;border-radius:24px;background:light-dark(white,#1e293b);box-shadow:0 12px 40px #0002}p{margin-bottom:24px}a.home{display:block;margin-top:20px;color:inherit}</style>
+<script type="module" data-cfasync="false" src="/assets/1017k-ui.js"></script></head>
+<body><main><h1>MiSub</h1><p>已退出登录 · Signed out</p><key1017-login-button return-to="/dashboard"><a href="/auth/login?returnTo=%2Fdashboard">使用 1017K 统一通行证登录</a></key1017-login-button><a class="home" href="/">返回首页 · Home</a></main>
+<script>try{sessionStorage.removeItem('misub_data_cache');sessionStorage.removeItem('misub_data_cache_ts')}catch{} try{const theme=localStorage.getItem('theme');if(theme==='light'||theme==='dark'){document.documentElement.style.colorScheme=theme;document.querySelector('key1017-login-button').setAttribute('theme',theme)}}catch{}</script>
+</body></html>`, {
                 headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
-            });
+            }));
         }
         const handleRequest = async () => {
             const settings = (await SettingsCache.get(env)) || {};

@@ -69,6 +69,9 @@ export const useSessionStore = defineStore('session', () => {
             sessionState.value = 'loggedIn';
         } else {
             // Auth failed or other error
+            initialData.value = null;
+            subscriptionConfig.value = {};
+            useDataStore().clearCachedData();
             if (dataResult.errorType === 'auth') {
                 sessionState.value = 'loggedOut';
             } else {
@@ -94,9 +97,30 @@ export const useSessionStore = defineStore('session', () => {
         if (sessionState.value !== 'loggedIn') return false;
         sessionState.value = 'loggedOut';
         initialData.value = null;
+        subscriptionConfig.value = {};
         securityWarning.value = null;
         useDataStore().clearCachedData();
         return true;
+    }
+
+    let sessionVerification = null;
+
+    // The SDK handles its own account menu refresh. Recheck the app role as well
+    // without replacing unsaved workspace data when returning to an open tab.
+    function verifyCurrentSession() {
+        if (sessionState.value !== 'loggedIn') return;
+        if (sessionVerification) return sessionVerification;
+        sessionVerification = api.get('/auth/me', { cache: 'no-store' })
+            .then(async (result) => {
+                if (result?.data?.user?.role !== 'admin') await handleUnauthorized();
+            })
+            .catch(async (error) => {
+                if (error.status === 401 || error.status === 403) await handleUnauthorized();
+            })
+            .finally(() => {
+                sessionVerification = null;
+            });
+        return sessionVerification;
     }
 
     async function logout() {
@@ -121,6 +145,7 @@ export const useSessionStore = defineStore('session', () => {
 
         sessionState.value = 'loggedOut';
         initialData.value = null;
+        subscriptionConfig.value = {};
         securityWarning.value = null;
 
         // 清除缓存数据
@@ -139,6 +164,7 @@ export const useSessionStore = defineStore('session', () => {
         securityWarning,
         checkSession,
         handleUnauthorized,
+        verifyCurrentSession,
         login,
         logout,
     };

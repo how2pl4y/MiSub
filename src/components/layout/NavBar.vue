@@ -1,5 +1,5 @@
 <script setup>
-    import { computed } from 'vue';
+    import { computed, onMounted, onUnmounted, ref } from 'vue';
     import { useRoute } from 'vue-router';
     import { useUIStore } from '../../stores/ui.js';
     import { useSessionStore } from '../../stores/session.js';
@@ -29,6 +29,19 @@
     const emit = defineEmits(['logout']);
 
     const navItems = MAIN_NAV_ITEMS;
+    const isMobile = ref(false);
+    let mobileMedia;
+
+    function updateMobile() {
+        isMobile.value = mobileMedia.matches;
+    }
+
+    onMounted(() => {
+        mobileMedia = window.matchMedia('(max-width: 1023px)');
+        updateMobile();
+        mobileMedia.addEventListener('change', updateMobile);
+    });
+    onUnmounted(() => mobileMedia?.removeEventListener('change', updateMobile));
 
     function isActive(path) {
         if (path === '/') return route.path === '/';
@@ -40,11 +53,12 @@
 <template>
     <header
         :aria-label="t('nav.top')"
-        class="app-nav-bar md:hidden sticky top-0 z-50 flex items-center justify-between px-4 py-2.5 w-full bg-white/90 dark:bg-slate-950/88 backdrop-blur-xl border-b border-gray-200/60 dark:border-white/10 shadow-sm transition-all duration-300"
+        class="app-nav-bar lg:hidden sticky top-0 z-50 flex items-center justify-between px-4 py-2.5 w-full bg-white/90 dark:bg-slate-950/88 backdrop-blur-xl border-b border-gray-200/60 dark:border-white/10 shadow-sm transition-all duration-300"
     >
         <BrandLogo to="/dashboard" text-size-class="text-lg" :icon-size="32" />
 
         <NavActionGroup
+            v-if="isMobile"
             :is-logged-in="isLoggedIn"
             :show-explore="isPublicEnabled"
             :hide-external-repo="hideBranding"
@@ -57,12 +71,12 @@
 
     <header
         :aria-label="t('nav.main')"
-        class="app-nav-bar hidden md:block sticky top-0 z-50 w-full bg-white/90 dark:bg-slate-950/88 backdrop-blur-xl border-b border-gray-200/60 dark:border-white/10 transition-all duration-300"
+        class="app-nav-bar hidden lg:block sticky top-0 z-50 w-full bg-white/90 dark:bg-slate-950/88 backdrop-blur-xl border-b border-gray-200/60 dark:border-white/10 transition-all duration-300"
     >
         <div
             class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-[76px] flex items-center justify-between"
         >
-            <div class="shrink-0 pr-5">
+            <div class="shrink-0 pr-3 xl:pr-5">
                 <BrandLogo to="/dashboard" text-size-class="text-lg" :icon-size="32" />
             </div>
 
@@ -87,8 +101,9 @@
                 </router-link>
             </nav>
 
-            <div class="flex items-center pl-5 ml-3 gap-2">
+            <div class="flex items-center pl-3 xl:pl-5 ml-1 xl:ml-3 gap-2">
                 <NavActionGroup
+                    v-if="!isMobile"
                     :is-logged-in="isLoggedIn"
                     :show-explore="isPublicEnabled"
                     :hide-external-repo="hideBranding"
@@ -102,7 +117,7 @@
         </div>
     </header>
 
-    <nav v-if="isLoggedIn" :aria-label="t('nav.bottom')" class="md:hidden mobile-nav-glass">
+    <nav v-if="isLoggedIn" :aria-label="t('nav.bottom')" class="lg:hidden mobile-nav-glass">
         <div class="mobile-nav-inner">
             <router-link
                 v-for="item in navItems"

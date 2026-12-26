@@ -25,7 +25,13 @@ function createLocalApiProxy() {
 
 export default defineConfig({
     plugins: [
-        vue(),
+        vue({
+            template: {
+                compilerOptions: {
+                    isCustomElement: (tag) => ['key1017-login-button', 'key1017-account'].includes(tag),
+                },
+            },
+        }),
         tailwindcss(),
         {
             name: 'html-transform-rocket-loader',
