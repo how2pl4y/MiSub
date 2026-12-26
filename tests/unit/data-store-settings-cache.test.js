@@ -68,8 +68,12 @@ describe('Data store settings cache', () => {
 
         vi.stubGlobal(
             'fetch',
-            vi.fn(async (url) => {
+            vi.fn(async (url, options) => {
+                if (url === '/auth/csrf') {
+                    return jsonResponse({ ok: true, data: { csrfToken: 'fixture-csrf-token' } });
+                }
                 if (url === '/api/settings') {
+                    expect(options.headers.get('X-CSRF-Token')).toBe('fixture-csrf-token');
                     return jsonResponse({ success: true });
                 }
                 throw new Error(`Unexpected request: ${url}`);

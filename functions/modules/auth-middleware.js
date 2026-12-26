@@ -17,7 +17,11 @@ function unavailable() {
 export async function handleAuthRoute(request, env) {
     try {
         const key = getKey(request, env);
-        return (await key.handle(request)) || new Response('Not Found', { status: 404 });
+        const response = (await key.handle(request)) || new Response('Not Found', { status: 404 });
+        if (/(?:^|;\s*)auth_session=/.test(request.headers.get('Cookie') || '')) {
+            response.headers.append('Set-Cookie', 'auth_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+        }
+        return response;
     } catch {
         return unavailable();
     }
