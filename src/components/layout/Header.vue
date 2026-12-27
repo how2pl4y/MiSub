@@ -32,6 +32,7 @@
     const props = defineProps({
         isLoggedIn: Boolean,
         isAdmin: { type: Boolean, default: true },
+        isGuest: { type: Boolean, default: false },
         hideBranding: {
             type: Boolean,
             default: false,
@@ -52,13 +53,13 @@
                 <div class="flex justify-between items-center h-16 md:h-[76px]">
                     <BrandLogo
                         v-if="!hideBranding"
-                        :to="isLoggedIn ? (isAdmin ? '/dashboard' : VIEWER_HOME) : '/'"
+                        :to="isLoggedIn && !isGuest ? (isAdmin ? '/dashboard' : VIEWER_HOME) : '/'"
                         text-size-class="text-lg"
                         :icon-size="32"
                     />
                     <router-link
                         v-else
-                        :to="isLoggedIn ? (isAdmin ? '/dashboard' : VIEWER_HOME) : '/'"
+                        :to="isLoggedIn && !isGuest ? (isAdmin ? '/dashboard' : VIEWER_HOME) : '/'"
                         class="text-sm font-semibold tracking-[0.24em] uppercase text-gray-500 dark:text-gray-400"
                         >{{ t('app.home') }}</router-link
                     >
@@ -66,6 +67,7 @@
                     <NavActionGroup
                         :is-logged-in="isLoggedIn"
                         :is-admin="isAdmin"
+                        :is-guest="isGuest"
                         :show-explore="false"
                         :show-settings="true"
                         :show-login-button="!shouldHideLoginButton"

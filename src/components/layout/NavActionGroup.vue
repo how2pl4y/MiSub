@@ -16,6 +16,7 @@
             default: false,
         },
         isAdmin: { type: Boolean, default: true },
+        isGuest: { type: Boolean, default: false },
         showExplore: {
             type: Boolean,
             default: false,
@@ -64,7 +65,7 @@
     });
     onUnmounted(() => narrowScreen?.removeEventListener('change', updateCompactAccount));
     const showPublicFeedback = computed(
-        () => !props.isLoggedIn && (route.name === 'Home' || route.name === 'Explore')
+        () => (!props.isLoggedIn || props.isGuest) && (route.name === 'Home' || route.name === 'Explore')
     );
     const canShowExplore = computed(() => props.showExplore);
     const isExploreActive = computed(() => route.path === '/explore');
@@ -133,6 +134,7 @@
         <div v-if="showDivider" class="h-4 w-px bg-gray-200 dark:bg-white/10 mx-1"></div>
 
         <template v-if="isLoggedIn">
+            <ExternalRepoButton v-if="isGuest && !hideExternalRepo" :class-name="buildBtnClass('neutral')" />
             <button
                 v-if="isAdmin && showSettings"
                 @click="emit('openSettings')"

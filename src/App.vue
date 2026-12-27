@@ -80,6 +80,7 @@
     } = storeToRefs(versionStore);
 
     const isLoggedIn = computed(() => sessionState.value === 'loggedIn');
+    const isGuest = computed(() => role.value === 'guest');
     const isPublicRoute = computed(() => route.meta.isPublic);
     const isSessionLoading = computed(() => sessionState.value === 'loading');
     const loginPath = computed(() => {
@@ -102,14 +103,14 @@
 
     const showModernNavBar = computed(() => isLoggedIn.value && isAdmin.value && layoutMode.value === 'modern');
     const shouldHidePublicBranding = computed(() => {
-        if (isLoggedIn.value || !isPublicRoute.value) return false;
+        if ((isLoggedIn.value && !isGuest.value) || !isPublicRoute.value) return false;
         return (
             sessionStore.publicConfig?.customPage?.enabled === true &&
             sessionStore.publicConfig?.customPage?.hideBranding === true
         );
     });
     const shouldHidePublicHeader = computed(() => {
-        if (isLoggedIn.value || !isPublicRoute.value) return false;
+        if ((isLoggedIn.value && !isGuest.value) || !isPublicRoute.value) return false;
         return (
             sessionStore.publicConfig?.customPage?.enabled === true &&
             sessionStore.publicConfig?.customPage?.hideHeader === true
@@ -117,7 +118,7 @@
     });
 
     const shouldHidePublicFooter = computed(() => {
-        if (isLoggedIn.value || !isPublicRoute.value) return false;
+        if ((isLoggedIn.value && !isGuest.value) || !isPublicRoute.value) return false;
         return (
             sessionStore.publicConfig?.customPage?.enabled === true &&
             sessionStore.publicConfig?.customPage?.hideFooter === true
@@ -126,7 +127,7 @@
 
     const showLegacyHeader = computed(() => {
         if (showModernNavBar.value) return false;
-        if (isLoggedIn.value) return true;
+        if (isLoggedIn.value && !isGuest.value) return true;
         if (isSessionLoading.value || !isPublicRoute.value) return false;
         return !shouldHidePublicHeader.value;
     });
@@ -275,6 +276,10 @@
             if (route.path !== VIEWER_HOME) router.replace(VIEWER_HOME).catch(() => {});
             return;
         }
+        if (sessionState.value === 'loggedIn' && role.value === 'guest' && route.meta?.requiresAuth) {
+            router.replace('/').catch(() => {});
+            return;
+        }
         if (sessionState.value !== 'loggedOut' || !route.meta?.requiresAuth) return;
         if (route.path === loginPath.value) return;
         router
@@ -313,6 +318,7 @@
             v-else-if="showLegacyHeader"
             :is-logged-in="isLoggedIn"
             :is-admin="isAdmin"
+            :is-guest="isGuest"
             :hide-branding="shouldHidePublicBranding"
             @logout="logout"
         />
@@ -407,7 +413,7 @@
                 <Dashboard v-else />
             </template>
 
-            <PublicProfilesView v-else-if="isLoggedIn" viewer-mode />
+            <PublicProfilesView v-else-if="isLoggedIn && role === 'user'" viewer-mode />
 
             <!-- PUBLIC ROUTE VIEW (Not logged in, but isPublic) -->
             <template v-else-if="isPublicRoute">

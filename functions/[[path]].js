@@ -34,7 +34,7 @@ import { StorageFactory, SettingsCache } from './storage-adapter.js';
 import { KV_KEY_SETTINGS, DEFAULT_SETTINGS as defaultSettings } from './modules/config.js';
 import { handleCronTrigger } from './modules/notifications.js';
 import { isAppAuthenticated, handleAuthRoute, requireAppUser } from './modules/auth-middleware.js';
-import { VIEWER_HOME } from '../src/shared/access-policy.js';
+import { VIEWER_HOME, getRoleHome } from '../src/shared/access-policy.js';
 
 function parseCorsOrigins(env, requestUrl) {
     const configured = (env?.CORS_ORIGINS || '')
@@ -173,15 +173,15 @@ export async function onRequest(context) {
                 return Response.redirect(env.APP_ORIGIN + url.pathname + url.search, 303);
             }
             if (isAuthRoute) return handleAuthRoute(request, env);
-            const guard = await requireAppUser(request, env, { page: true });
+            const guard = await requireAppUser(request, env, { page: true, allowGuest: true });
             if (!guard.ok) return guard.response;
-            if (guard.user.role === 'user' && url.pathname !== VIEWER_HOME) {
+            if (guard.user.role === 'guest' || (guard.user.role === 'user' && url.pathname !== VIEWER_HOME)) {
                 if (request.method !== 'GET' && request.method !== 'HEAD') {
                     return createJsonResponse({ error: 'Forbidden' }, 403);
                 }
                 return new Response(null, {
                     status: 303,
-                    headers: { Location: VIEWER_HOME, 'Cache-Control': 'no-store' },
+                    headers: { Location: getRoleHome(guard.user.role), 'Cache-Control': 'no-store' },
                 });
             }
         }

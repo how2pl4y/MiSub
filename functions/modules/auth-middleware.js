@@ -28,13 +28,13 @@ export async function handleAuthRoute(request, env) {
     }
 }
 
-export async function requireAppUser(request, env, { page = false, csrf = false, adminOnly = false } = {}) {
+export async function requireAppUser(request, env, { page = false, csrf = false, adminOnly = false, allowGuest = false } = {}) {
     try {
         const key = getKey(request, env);
         const result = await key.requireUser(request, { mode: page ? 'page' : 'api' });
         if (!result.ok) return result;
         const role = getAppRole(result.user);
-        if (!role || (adminOnly && role !== 'admin')) {
+        if (!role || (adminOnly && role !== 'admin') || (role === 'guest' && !allowGuest)) {
             return { ok: false, response: key.errorResponse(new AuthError('forbidden')) };
         }
         if (csrf && !(await key.verifyCsrf(request))) {

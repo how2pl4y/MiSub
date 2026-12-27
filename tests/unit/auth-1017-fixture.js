@@ -1,7 +1,7 @@
 export const origin = 'https://example.com';
 export const sessionCookie = '__Host-1017s=' + 's'.repeat(43);
 
-export function authEnv(role = 'admin', permissions = role === 'user' ? ['profiles.read'] : []) {
+export function authEnv(role = 'admin', permissions = [role]) {
     return {
         APP_ID: 'misub',
         APP_ORIGIN: origin,

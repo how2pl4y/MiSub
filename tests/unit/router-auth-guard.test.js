@@ -40,4 +40,11 @@ describe('router authentication guard', () => {
             expect(router.currentRoute.value.path).toBe('/dashboard/subscriptions');
         }
     });
+    it('keeps a guest on the public routes and redirects workspace navigation to the home page', async () => {
+        configureAuthGuard(() => ({ state: 'loggedIn', role: 'guest', loginPath: '/login' }));
+        await router.push('/explore');
+        expect(router.currentRoute.value.path).toBe('/explore');
+        await router.push('/dashboard/subscriptions');
+        expect(router.currentRoute.value.path).toBe('/');
+    });
 });

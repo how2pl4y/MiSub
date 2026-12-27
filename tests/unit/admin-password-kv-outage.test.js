@@ -21,6 +21,8 @@ describe('1017K administrator access', () => {
         const request = () => new Request(origin + '/api/settings', { headers: { Cookie: sessionCookie } });
         expect((await requireAdmin(request(), authEnv('member'))).response.status).toBe(403);
         expect((await requireAdmin(request(), authEnv())).ok).toBe(true);
+        expect((await requireAdmin(request(), authEnv('admin', ['user']))).response.status).toBe(403);
+        expect((await requireAdmin(request(), authEnv('admin', []))).response.status).toBe(403);
     });
 
     it('requires SDK CSRF on admin write APIs and accepts same-origin valid tokens', async () => {
@@ -65,12 +67,25 @@ describe('1017K administrator access', () => {
         }
         expect((await handleApiRequest(request('/api/viewer/profiles', 'POST'), env)).status).toBe(405);
         expect((await requireAppUser(request('/api/viewer/profiles'), authEnv('user', []))).response.status).toBe(403);
-        expect((await requireAppUser(request('/api/viewer/profiles'), authEnv('user', ['profiles.write']))).response.status).toBe(403);
+        expect((await requireAppUser(request('/api/viewer/profiles'), authEnv('user', ['admin']))).response.status).toBe(403);
         const dashboard = await onRequest({ request: request('/dashboard/settings'), env });
         expect(dashboard.status).toBe(303);
         expect(dashboard.headers.get('Location')).toBe('/dashboard/subscriptions');
         const viewer = await onRequest({ request: request('/dashboard/subscriptions'), env,
             next: () => new Response('<html>MiSub</html>', { headers: { 'Content-Type': 'text/html' } }) });
         expect(viewer.status).toBe(200);
+    });
+    it('lets guests use public routes while denying private workspace and profile catalog access', async () => {
+        const env = { ...authEnv('guest'), MISUB_KV: {
+            get: async () => null, put: async () => {}, delete: async () => {},
+        } };
+        const request = (path) => new Request(origin + path, { headers: { Cookie: sessionCookie } });
+        expect((await requireAppUser(request('/api/viewer/profiles'), env)).response.status).toBe(403);
+        expect((await handleApiRequest(request('/api/viewer/profiles'), env)).status).toBe(403);
+        expect((await handleApiRequest(request('/api/data'), env)).status).toBe(403);
+        expect((await handleApiRequest(request('/api/public/profiles'), env)).status).toBe(200);
+        const dashboard = await onRequest({ request: request('/dashboard/subscriptions'), env });
+        expect(dashboard.status).toBe(303);
+        expect(dashboard.headers.get('Location')).toBe('/');
     });
 });

@@ -124,6 +124,9 @@ router.beforeEach((to) => {
     if (context.state === 'loggedIn' && context.role === 'user' && to.path !== VIEWER_HOME) {
         return { path: VIEWER_HOME, replace: true };
     }
+    if (context.state === 'loggedIn' && context.role === 'guest' && to.meta.requiresAuth) {
+        return { path: '/', replace: true };
+    }
     if (!to.meta.requiresAuth) return true;
 
     if (context.state === 'loading') return true;

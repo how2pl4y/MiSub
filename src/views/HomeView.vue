@@ -18,17 +18,18 @@
     const RedirectPlaceholder = { render: () => h('div') };
 
     const sessionStore = useSessionStore();
-    const { sessionState, publicConfig } = storeToRefs(sessionStore);
+    const { sessionState, publicConfig, role, homePath } = storeToRefs(sessionStore);
     const route = useRoute();
     const router = useRouter();
 
     const isExploreRoute = computed(() => route.path === '/explore');
+    const hasWorkspace = computed(() => sessionState.value === 'loggedIn' && role.value !== 'guest');
 
     // 如果用户已登录且访问的是首页 /，自动通过逻辑重定向到仪表盘 /dashboard
     watchEffect(() => {
-        if (sessionState.value === 'loggedIn' && !isExploreRoute.value) {
+        if (hasWorkspace.value && !isExploreRoute.value) {
             // 导航被中断/失败时不应冒泡为未处理的 Promise 拒绝（会触发全局错误提示）
-            router.replace('/dashboard').catch(() => {});
+            router.replace(homePath.value).catch(() => {});
         }
     });
 
@@ -43,13 +44,13 @@
 
         // 2. 根路径 /
         // 已登录：显示空白（等待 watchEffect 执行重定向）
-        if (sessionState.value === 'loggedIn') {
+        if (hasWorkspace.value) {
             return RedirectPlaceholder;
         }
 
         // 未登录 + 公开页关闭：显示 404 (Disguise)
         if (
-            sessionState.value === 'loggedOut' &&
+            (sessionState.value === 'loggedOut' || role.value === 'guest') &&
             publicConfig.value &&
             !publicConfig.value.enablePublicPage
         ) {

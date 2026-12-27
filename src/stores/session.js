@@ -78,9 +78,9 @@ export const useSessionStore = defineStore('session', () => {
             return;
         }
 
-        if (nextRole === 'user') {
+        if (nextRole !== 'admin') {
             clearAdminData();
-            role.value = 'user';
+            role.value = nextRole;
             sessionState.value = 'loggedIn';
             return;
         }

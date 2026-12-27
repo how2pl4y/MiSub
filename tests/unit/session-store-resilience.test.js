@@ -24,7 +24,7 @@ describe('session store resilience', () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.resetAllMocks();
-        apiMocks.apiGet.mockResolvedValue({ ok: true, data: { user: { role: 'admin', permissions: [] } } });
+        apiMocks.apiGet.mockResolvedValue({ ok: true, data: { user: { role: 'admin', permissions: ['admin'] } } });
     });
 
     it('falls back to the default login entry when public config cannot be fetched', async () => {
@@ -144,7 +144,7 @@ describe('session store resilience', () => {
     it('allows ordinary users to log in without requesting administrator data', async () => {
         const { useSessionStore } = await import('../../src/stores/session.js');
         const store = useSessionStore();
-        apiMocks.apiGet.mockResolvedValue({ ok: true, data: { user: { role: 'user', permissions: ['profiles.read'] } } });
+        apiMocks.apiGet.mockResolvedValue({ ok: true, data: { user: { role: 'user', permissions: ['user'] } } });
         apiMocks.fetchPublicConfig.mockResolvedValue({ success: true, data: { enablePublicPage: false } });
         await store.checkSession();
         expect(store.sessionState).toBe('loggedIn');
@@ -165,5 +165,19 @@ describe('session store resilience', () => {
         await store.checkSession();
         expect(store.sessionState).toBe('loggedOut');
         expect(apiMocks.fetchInitialData).not.toHaveBeenCalled();
+    });
+    it('signs in a guest without accessing administrator data', async () => {
+        const { useSessionStore } = await import('../../src/stores/session.js');
+        const store = useSessionStore();
+        apiMocks.apiGet.mockResolvedValue({ ok: true, data: { user: { role: 'guest', permissions: ['guest'] } } });
+        apiMocks.fetchPublicConfig.mockResolvedValue({ success: true, data: { enablePublicPage: false } });
+        await store.checkSession();
+        expect(store.sessionState).toBe('loggedIn');
+        expect(store.role).toBe('guest');
+        expect(store.homePath).toBe('/');
+        expect(store.publicConfig.enablePublicPage).toBe(false);
+        expect(apiMocks.fetchInitialData).not.toHaveBeenCalled();
+        await store.verifyCurrentSession();
+        expect(store.sessionState).toBe('loggedIn');
     });
 });
